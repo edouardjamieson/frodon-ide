@@ -32,6 +32,7 @@ import {
   stopUpdateChecks,
 } from '@main/update';
 import { createLogger } from '@main/logger';
+import { seedDevHome } from '@main/home';
 
 const log = createLogger('main');
 
@@ -42,11 +43,19 @@ const log = createLogger('main');
  * build and the installed one would otherwise share it — so with Frodon open
  * on this repository, `pnpm dev` would hand its launch to the installed copy
  * and exit without a word. Working on Frodon from inside Frodon is the normal
- * case, so dev gets a directory of its own. What it does not get is its own
- * `~/.frodon/`: both write the same recents and layouts, which is the price
- * of a dev build that opens onto your real projects.
+ * case, so dev gets a directory of its own — and a `~/.frodon-dev` of its own
+ * too, started from a copy of `~/.frodon`, because two versions writing one
+ * user config each erase the settings only the other knows. See `main/home/`.
+ *
+ * The name is for the menus ("Quit Frodon Dev"), so the two are told apart
+ * when both are running. It comes after `setPath`: the default userData path
+ * is derived from the name, and this one has already been pinned.
  */
-if (is.dev) app.setPath('userData', `${app.getPath('userData')} Dev`);
+if (is.dev) {
+  app.setPath('userData', `${app.getPath('userData')} Dev`);
+  app.setName('Frodon Dev');
+  seedDevHome();
+}
 
 /**
  * One Frodon per machine.

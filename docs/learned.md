@@ -769,6 +769,19 @@ runtime, in a payload, which is why the contract is types-only and plain data.
 
 ## Product
 
+### Two versions sharing one config file each erase what only the other knows
+`product` · 2026-12-06 · `src/main/home/home.service.ts`
+
+The settings, the theme and the Dock icon kept resetting while Frodon was
+being worked on from inside Frodon. Nothing was resetting them on purpose:
+the installed app and `pnpm dev` are different versions, both wrote
+`~/.frodon/config.json`, and the sanitizer every write goes through keeps
+only the keys it recognises. A setting added on a branch vanished the next
+time the installed copy saved anything, and a field renamed on the branch
+took the installed copy's value with it. Each build was doing exactly what
+it should against a hand-mangled file. A strict reader is only safe when it
+is the newest reader. ADR-0052 gives a dev build its own `~/.frodon-dev`.
+
 ### Most of a project's skills are invisible to the agent, by design
 `product` · 2026-11-08 · `src/main/agent/agent-claude.service.ts`
 

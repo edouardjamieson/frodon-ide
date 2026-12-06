@@ -28,8 +28,8 @@
  */
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
-import { homedir } from 'node:os';
 import path from 'node:path';
+import { frodonHome } from '@main/home';
 import { createLogger } from '@main/logger';
 import { FRODON_DIRNAME } from '@main/board';
 import { CONFIG_FILENAME } from './config.constant';
@@ -44,7 +44,7 @@ import type { FsResult } from '@shared/fs.def';
 const log = createLogger('config');
 
 function userConfigFile(): string {
-  return path.join(homedir(), FRODON_DIRNAME, CONFIG_FILENAME);
+  return path.join(frodonHome(), CONFIG_FILENAME);
 }
 
 /**

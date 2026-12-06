@@ -22,8 +22,8 @@
  * available.
  */
 import fsp from 'node:fs/promises';
-import { homedir } from 'node:os';
 import path from 'node:path';
+import { frodonHome } from '@main/home';
 import { createLogger } from '@main/logger';
 import { FRODON_DIRNAME } from '@main/board';
 import { BOOKMARKS_FILENAME } from './bookmark.constant';
@@ -51,7 +51,7 @@ function bookmarksFile(
   scope: BookmarkScope
 ): string | null {
   if (scope === 'local') {
-    return path.join(homedir(), FRODON_DIRNAME, BOOKMARKS_FILENAME);
+    return path.join(frodonHome(), BOOKMARKS_FILENAME);
   }
 
   if (!root) return null;

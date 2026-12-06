@@ -1,9 +1,8 @@
 /**
  * Where releases come from, how often to look, and where a download waits.
  */
-import { homedir } from 'node:os';
 import path from 'node:path';
-import { FRODON_DIRNAME } from '@main/board';
+import { frodonHome } from '@main/home';
 
 /**
  * The repository whose releases this app updates from.
@@ -40,7 +39,7 @@ export const CHECK_INTERVAL_MS = 30 * 60 * 1000;
  * system temp directory: a download that finished yesterday should still be
  * ready today, and macOS clears `$TMPDIR` on its own schedule.
  */
-export const UPDATES_DIR = path.join(homedir(), FRODON_DIRNAME, 'updates');
+export const UPDATES_DIR = path.join(frodonHome(), 'updates');
 
 /** What the zip unpacks to — `productName` in electron-builder.yml. */
 export const BUNDLE_NAME = 'Frodon.app';

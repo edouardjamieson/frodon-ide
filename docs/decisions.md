@@ -18,6 +18,43 @@ their reasoning is the reasoning recorded at the time, not reconstructed.
 
 ---
 
+### ADR-0052 — A development build keeps its own `~/.frodon-dev`
+
+**When** 2026-12-06 · **Status** active · **Touches** settings, project, boards, bookmarks, workbench, updates
+
+**What.** Under `pnpm dev`, everything [ADR-0023](#adr-0023--everything-that-outlives-a-window-lives-under-frodon-owned-by-main)
+put in `~/.frodon/` goes to `~/.frodon-dev/` instead — config, recents,
+layouts, bookmarks, agent favorites, local boards, downloaded updates. The
+first launch with no such directory copies the five JSON files across. The
+app also names itself "Frodon Dev". Worktrees and the in-project `.frodon/`
+stay shared.
+
+**Why.** Frodon is developed from inside Frodon, so two versions run at once
+and wrote the same files. The user config is the one that lost: its
+sanitizer drops keys it does not know, so a save from either build erased
+whatever only the other build understood, and the theme and the icon kept
+resetting. The userData directory was already split for the single-instance
+lock (learned.md); this finishes the job. Teaching the sanitizer to keep
+unknown keys was the other way, and was rejected — it fixes the config and
+leaves the layouts and recents with two writers, and it weakens the rule that
+a write only writes what it understands. Copying on first launch rather than
+starting empty is so `pnpm dev` opens onto your projects and theme, not a
+stranger's Frodon.
+
+**How.** `frodonHome()` in `main/home/` is the one place the directory is
+chosen, from `is.dev`; every reader of the home directory joins onto it.
+`FRODON_DIRNAME` still names the in-project directory. `seedDevHome` runs in
+`main/index.ts` before `whenReady`, so it lands before the first reader.
+`worktreesRoot` deliberately stays on `~/.frodon/worktrees`: a worktree is a
+checkout git knows by its path, and removal is only allowed under that root.
+
+**Cost.** A dev build is no longer a preview of your real setup: a setting
+changed in one does not reach the other, and the copy goes stale from the
+first day. Deleting `~/.frodon-dev` is the only way to refresh it. A local
+board drawn in dev stays in dev.
+
+---
+
 ### ADR-0051 — The agent's own list of conversations is offered, in a tab of its own
 
 **When** 2026-11-22 · **Status** active · **Touches** agent, sidebar
@@ -1270,7 +1307,8 @@ project is for things worth reviewing and diffing, which is right for boards
 and wrong for someone else's terminal arrangement.
 
 **How.** One constant, `FRODON_DIRNAME`, imported rather than spelled twice, so
-there is exactly one answer to where Frodon keeps things. All three readers are
+there is exactly one answer to where Frodon keeps things. (Since ADR-0052 a
+development build keeps the same files in `~/.frodon-dev/`.) All three readers are
 forgiving: missing, truncated, hand-edited or future-versioned is "nothing
 saved", never an error the UI has to render.
 

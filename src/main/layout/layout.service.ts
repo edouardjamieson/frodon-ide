@@ -26,10 +26,10 @@
  * never reaches the renderer.
  */
 import fsp from 'node:fs/promises';
-import { homedir } from 'node:os';
 import path from 'node:path';
+import { frodonHome } from '@main/home';
 import { createLogger } from '@main/logger';
-import { FRODON_DIRNAME, listBoards } from '@main/board';
+import { listBoards } from '@main/board';
 import { boardKey } from '@shared/board.def';
 import { isAllowedBrowserUrl } from '@shared/browser.def';
 import { isAgentKind, isSessionToken } from '@shared/agent.def';
@@ -55,7 +55,7 @@ const log = createLogger('layout');
 type LayoutFile = Record<string, ProjectLayout>;
 
 function layoutsFile(): string {
-  return path.join(homedir(), FRODON_DIRNAME, LAYOUTS_FILENAME);
+  return path.join(frodonHome(), LAYOUTS_FILENAME);
 }
 
 /* -------------------------------------------------------------------------

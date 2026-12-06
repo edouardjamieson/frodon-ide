@@ -16,8 +16,8 @@
  * traversal bug should take two independent mistakes, not one.
  */
 import fsp from 'node:fs/promises';
-import { homedir } from 'node:os';
 import path from 'node:path';
+import { frodonHome } from '@main/home';
 import { createLogger } from '@main/logger';
 import {
   BOARD_EXTENSION,
@@ -51,7 +51,7 @@ function boardsDirectory(
   scope: BoardScope
 ): string | null {
   if (scope === 'local') {
-    return path.join(homedir(), FRODON_DIRNAME, BOARDS_DIRNAME);
+    return path.join(frodonHome(), BOARDS_DIRNAME);
   }
 
   if (!root) return null;

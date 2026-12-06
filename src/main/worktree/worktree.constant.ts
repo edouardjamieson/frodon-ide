@@ -29,6 +29,12 @@ export const WORKTREES_DIRNAME = 'worktrees';
  *
  * Fixed rather than configurable, for now. A setting is cheap to add later
  * and impossible to remove once somebody's worktrees are behind it.
+ *
+ * The one thing under the home directory a dev build does *not* move to
+ * `~/.frodon-dev` (see `main/home/`). A worktree is a checkout git knows by
+ * its path, not a file two versions of Frodon can disagree about, and the
+ * delete button only touches directories under this root — split it, and a
+ * dev build could list the installed app's worktrees but never remove one.
  */
 export function worktreesRoot(): string {
   return path.join(homedir(), FRODON_DIRNAME, WORKTREES_DIRNAME);

@@ -14,13 +14,12 @@
  * Nothing here is worth failing to open the app over.
  */
 import fsp from 'node:fs/promises';
-import { homedir } from 'node:os';
 import path from 'node:path';
+import { frodonHome } from '@main/home';
 import { createLogger } from '@main/logger';
 // The `.frodon` directory is an app-wide convention that boards happened to
 // need first; it is imported rather than spelled a second time, so there
 // stays exactly one answer to where Frodon keeps things in a home directory.
-import { FRODON_DIRNAME } from '@main/board';
 import { readConfigOfProject } from '@main/config';
 import { MAX_RECENT_PROJECTS, RECENTS_FILENAME } from './recents.constant';
 import type { RecentProject } from '@shared/project.def';
@@ -40,7 +39,7 @@ type StoredRecent = Omit<RecentProject, 'config'>;
 const log = createLogger('recents');
 
 function recentsFile(): string {
-  return path.join(homedir(), FRODON_DIRNAME, RECENTS_FILENAME);
+  return path.join(frodonHome(), RECENTS_FILENAME);
 }
 
 /** Whether a parsed entry is one we are willing to hand to the renderer. */

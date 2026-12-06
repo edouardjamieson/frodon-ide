@@ -28,6 +28,11 @@ one undifferentiated list would be hiding the only thing about it that matters.
 ~/.frodon/config.json          you — this machine, never a repository
 ```
 
+A development build (`pnpm dev`) reads and writes `~/.frodon-dev/config.json`
+instead, seeded once from the real one. The installed app and the build you
+are working on are different versions, and sharing one user config meant
+each saving away the settings only the other knew — ADR-0052.
+
 That split is the dialog's first axis, and the sidebar prints the path under
 each group's name. The second axis is just categories within a scope. A
 section is one point on both, named `scope.category`, so a caller can open the

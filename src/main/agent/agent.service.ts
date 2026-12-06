@@ -29,7 +29,12 @@ import type {
 } from '@shared/agent.def';
 import type { AgentSettings } from '@shared/config.def';
 import type { BoardRef } from '@shared/board.def';
-import { AGENT_LABELS, isAgentKind, isSessionToken } from '@shared/agent.def';
+import {
+  AGENT_LABELS,
+  FAVORITE_NAME_LIMIT,
+  isAgentKind,
+  isSessionToken,
+} from '@shared/agent.def';
 import {
   DAY_MS,
   FLUSH_MS,
@@ -82,6 +87,13 @@ interface Conversation {
   timer: NodeJS.Timeout | null;
   /** Approvals waiting on a click, by request id. */
   pending: Map<string, (reply: AgentReply) => void>;
+  /**
+   * A name the person gave the conversation that the agent has not yet
+   * stored — given before anything was said, when the agent has no record
+   * to write it into. Written at the end of the next turn, and cleared once
+   * it is.
+   */
+  unwrittenName: string | null;
 }
 
 /**
@@ -217,6 +229,7 @@ export async function startConversation(
     buffer: [],
     timer: null,
     pending: new Map(),
+    unwrittenName: null,
   };
   conversations.set(key, conversation);
 
@@ -501,6 +514,46 @@ export async function setConversationMode(
 }
 
 /**
+ * Names a conversation where the agent's own list shows it — the Recent tab,
+ * and `claude --resume` in a terminal — so a rename outlives the tab it was
+ * typed into. The name crosses from the renderer, so it is cut to one line
+ * and a favorite's length here rather than trusted.
+ *
+ * A conversation nothing has been said in has no record yet, so the name
+ * waits on the conversation and is written when its first turn ends.
+ */
+export async function renameConversation(
+  senderId: number,
+  id: string,
+  name: string
+): Promise<void> {
+  const conversation = find(senderId, id);
+  if (!conversation) return;
+  const clean =
+    typeof name === 'string'
+      ? name.replace(/\s+/g, ' ').trim().slice(0, FAVORITE_NAME_LIMIT)
+      : '';
+  // An empty name is the tile going back to its own title. The agent's
+  // record has no way to unset one, so it keeps the last name it was given.
+  conversation.unwrittenName = clean || null;
+  if (clean) await writeName(conversation);
+}
+
+async function writeName(conversation: Conversation): Promise<void> {
+  const name = conversation.unwrittenName;
+  const session = conversation.run.session;
+  if (!name || !session) return;
+  const written = await DRIVERS[conversation.kind].rename(
+    conversation.cwd,
+    session,
+    name
+  );
+  // Only if no other name arrived while this one was being written.
+  if (written && conversation.unwrittenName === name)
+    conversation.unwrittenName = null;
+}
+
+/**
  * A project's favorites, each with when its agent last wrote to it — or
  * null when the agent no longer has it.
  *
@@ -667,6 +720,11 @@ function emit(conversation: Conversation, event: AgentEvent): void {
   // "open in another tab" and let a second tab onto the new one.
   if (event.type === 'started' && event.session)
     conversation.run.session = event.session;
+
+  // The first turn is what puts a conversation on the agent's disk, so a
+  // name given before it can be written now.
+  if (event.type === 'turn-ended' && conversation.unwrittenName)
+    void writeName(conversation);
 
   if (event.type === 'exited') {
     flush(conversation);

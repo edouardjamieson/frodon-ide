@@ -201,4 +201,11 @@ export interface AgentDriver {
    * others.
    */
   recent: (cwd: string, limit: number) => Promise<RecentConversation[]>;
+  /**
+   * Gives a conversation the agent keeps for `cwd` a title of its own, where
+   * the agent's own list of conversations shows it. False when the agent has
+   * no such conversation yet — one nothing has been said in is not on disk —
+   * or could not write it.
+   */
+  rename: (cwd: string, session: string, name: string) => Promise<boolean>;
 }

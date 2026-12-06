@@ -267,8 +267,31 @@ menu makes it a favorite, under the title the agent gave it.
 Every row reads its own conversation through selectors that answer strings —
 a title, a status, the running tasks serialized — so a reply streaming into
 one conversation re-renders its row and nothing else. A running row's title
-is its favorite name, or else the first line of the first thing it was
-asked.
+is the tab's: see below.
+
+### A conversation is called what it was first asked, until renamed
+
+A tab is labelled by `useConversationTitle`: its favorite name, else the
+name it was renamed to, else the first line of the first thing it was asked.
+Only a tab nothing has been said in is "Agent 2". Claude does generate a
+title of its own, but only into its own record and a turn or two in, and a
+tab numbered for that long is what this replaced; the first message is
+nearly always what the conversation is about.
+
+**A rename goes where the name is read from.** On a favorite it renames the
+favorite, since that name is what the sidebar and every window show. On any
+other conversation it is `name` in the agent store — and `agent:rename`
+writes it into the agent's own record as well (`renameSession`, the
+`custom-title` entry Claude's `/rename` writes; ADR-0053), so the Recent tab and
+`claude --resume` in a terminal show it after the tab is gone. A
+conversation nothing has been said in has no record yet, and the driver
+checks before appending rather than leave a session file holding a title
+and nothing else; main keeps the name on the conversation and writes it
+when the first turn ends. Clearing the name takes the tile back to the
+first message; the agent's record has no unset and keeps the last name.
+
+Marking a renamed conversation a favorite names the favorite after the
+tab, not after the first message.
 
 The rail's button, and the Running tab, carry a dot whenever any
 conversation is waiting on a click (`useAnyConversationWaiting`), because a
@@ -753,14 +776,23 @@ arrives.
 5. A chip's × takes it off. A message can be only attachments.
 6. On the sent message, the chips stay: a file's opens it in the editor.
 
+### Renaming one
+
+1. A tab is called after the first line of the first message, once there is
+   one; before that it is "Agent 2".
+2. Double-click the tab's name, type, and press Enter — or click away.
+   Escape leaves it as it was. An empty name goes back to the first message.
+3. The name shows in the tab, in **Agents** → **Running**, and in
+   **Recent** once the conversation is there. A favorite's tab renames the
+   favorite.
+
 ### Marking a favorite
 
 1. Once something has been said, **Add to favorites** appears under the
    message box, beside Send. Before that it is disabled, and its tooltip
    says why.
-2. One click marks it, named after the first message — usually what the
-   conversation is about. The heart fills, and the tab shows the name with
-   a heart in place of "Agent 2".
+2. One click marks it, named what the tab is called — the first message,
+   or the name it was given. The heart fills beside the tab's name.
 3. Clicking the filled heart takes it off the favorites. The agent's copy
    is untouched either way.
 
@@ -894,9 +926,15 @@ arrives.
   `keepsFor` reads `cleanupPeriodDays` from Claude's settings files in
   their order of precedence, managed last — but cannot stop it. Preventing that means copying transcripts, which is
   the storage this design set out not to own.
-- **The name in Claude's own list.** `renameSession` could write a
-  favorite's name where `claude --resume` shows it. Left out: it writes into the
-  agent's store, and nothing here needs it yet.
+- **A favorite's name in Claude's own list.** A renamed conversation's name
+  is written where `claude --resume` shows it; a favorite's is not, since it
+  is Frodon's name for it and lives in `agent-favorites.json`. Writing both
+  would make renaming a favorite in the sidebar a write into the agent's
+  store for every rename.
+- **Renaming from the sidebar's Running tab.** Only the tab renames; the
+  Running row shows the name.
+- **The name across a restart for a tab that is not a favorite.** Such a tab
+  is not restored; the conversation is in Recent under its name.
 - **Attachments in a reopened conversation.** A replayed message shows its
   text, with the attached paths as the list the agent was sent; its images
   are not drawn.
@@ -936,5 +974,5 @@ arrives.
 ## See also
 
 [terminal.md](terminal.md) · [workbench.md](workbench.md) ·
-[decisions.md](../decisions.md) (ADR-0042, ADR-0043, ADR-0044, ADR-0045) ·
+[decisions.md](../decisions.md) (ADR-0042, ADR-0043, ADR-0044, ADR-0045, ADR-0053) ·
 [ipc.md](../ipc.md)

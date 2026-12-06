@@ -142,6 +142,7 @@ const api: FrodonApi = {
       ipcRenderer.invoke('agent:set-model', { id, model }),
     setMode: (id, mode) => ipcRenderer.invoke('agent:set-mode', { id, mode }),
     stop: (id) => ipcRenderer.invoke('agent:stop', { id }),
+    rename: (id, name) => ipcRenderer.invoke('agent:rename', { id, name }),
     favorites: () => ipcRenderer.invoke('agent:favorites'),
     recent: () => ipcRenderer.invoke('agent:recent'),
     addFavorite: (kind, session, name) =>

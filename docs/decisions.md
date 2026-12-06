@@ -18,6 +18,42 @@ their reasoning is the reasoning recorded at the time, not reconstructed.
 
 ---
 
+### ADR-0053 — A renamed conversation's name is written into the agent's own record
+
+**When** 2026-12-06 · **Status** active · **Touches** agent
+
+**What.** A conversation renamed from its tab, and not a favorite, has the
+name written into the agent's store through the driver's `rename` — for
+Claude, the `custom-title` entry its own `/rename` appends. It is the one
+thing Frodon writes there. A favorite's name stays Frodon's, in
+`agent-favorites.json`, and is not written through.
+
+**Why.** A name held only in the renderer's store dies with the tab: a
+conversation closed and found again in Recent would come back under
+Claude's generated title, and a rename that does not survive the tab
+closing reads as broken. Keeping a second file of names keyed by session
+was the alternative, and was rejected for ADR-0044's reason — a second
+store to disagree with the agent's, and one the terminal's `claude --resume`
+would never read. Writing a favorite's name through as well was rejected:
+the favorite is Frodon's curation, and its rename in the sidebar should not
+be a write into another program's files.
+
+**How.** `AgentDriver.rename(cwd, session, name)`, called by
+`renameConversation` in `main/agent/agent.service.ts` from `agent:rename`,
+which names the conversation by its tab id so no session token crosses.
+Claude's driver checks `getSessionInfo` first: a conversation nothing has
+been said in has no file, and appending would create one holding only a
+title. Main keeps such a name as `unwrittenName` and writes it when the
+first turn ends.
+
+**Cost.** Frodon now writes into `~/.claude/projects/`, which until this it
+only read — and appends to a file the running CLI is appending to as well.
+Each append is one line, which is what makes that safe enough; a driver for
+an agent whose record is not append-only would have to be more careful. A
+name cleared in the tile stays in the agent's record, which has no unset.
+
+---
+
 ### ADR-0052 — A development build keeps its own `~/.frodon-dev`
 
 **When** 2026-12-06 · **Status** active · **Touches** settings, project, boards, bookmarks, workbench, updates

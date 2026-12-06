@@ -16,9 +16,9 @@ import {
  * Nothing is a favorite until somebody says so. The agent already holds
  * every conversation it has had, and most of them are throwaway; a
  * favorite is the one worth finding again, by name, from the sidebar —
- * after a restart, from another window. One click, named after the first
- * thing said, because that is usually what the conversation is about; the
- * sidebar renames it.
+ * after a restart, from another window. One click, named what the tab is
+ * called — the first thing said, unless the tab was renamed; the tab and
+ * the sidebar rename it after.
  *
  * Offered once there is something to come back to: a conversation nobody
  * has spoken in has no transcript on the agent's side, and a favorite
@@ -34,7 +34,7 @@ export function FavoriteButton({
   /** Null while the agent is starting, or when it cannot be reopened. */
   session: string | null;
   favoriteName: string | null;
-  /** The first message, as a name. Null until something has been said. */
+  /** The tab's title, as a name. Null until something has been said. */
   suggestion: string | null;
 }) {
   const { add, remove } = useFavorites();

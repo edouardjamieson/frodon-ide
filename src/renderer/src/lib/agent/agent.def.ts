@@ -126,6 +126,12 @@ export interface Conversation {
    * Null until the agent is up, and for an agent that cannot be reopened.
    */
   session: string | null;
+  /**
+   * What the person renamed it to, or null to call it by the first thing it
+   * was asked. A favorite's name is the favorite's, not this: renaming a
+   * favorite renames the favorite, which every window and the sidebar read.
+   */
+  name: string | null;
 }
 
 /** A conversation a tab was opened to carry on, rather than to begin. */

@@ -103,6 +103,7 @@ import {
   listRecent,
   removeFavorite,
   renameFavorite,
+  renameConversation,
   revealConversation,
   setConversationModel,
   setConversationMode,
@@ -641,6 +642,10 @@ export function registerIpcHandlers(): void {
 
   handle('agent:stop', ({ id }, event) =>
     stopConversation(event.sender.id, id)
+  );
+
+  handle('agent:rename', ({ id, name }, event) =>
+    renameConversation(event.sender.id, id, name)
   );
 
   // Favorites, filed under the asking window's project like everything

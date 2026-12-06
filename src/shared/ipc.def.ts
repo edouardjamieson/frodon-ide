@@ -516,6 +516,12 @@ export interface IpcContract {
   'agent:set-mode': { req: { id: string; mode: string }; res: void };
   /** Ends the conversation and the process behind it. */
   'agent:stop': { req: { id: string }; res: void };
+  /**
+   * Names a conversation in the agent's own record, so its list and the
+   * Recent tab show the name. Empty takes the tile's name off and leaves the
+   * agent's record as it was.
+   */
+  'agent:rename': { req: { id: string; name: string }; res: void };
   /** The asking window's project's favorite conversations. */
   'agent:favorites': { req: void; res: FavoriteEntry[] };
   /**
@@ -931,6 +937,7 @@ export interface FrodonApi {
     setModel: (id: string, model: string) => Promise<void>;
     setMode: (id: string, mode: string) => Promise<void>;
     stop: (id: string) => Promise<void>;
+    rename: (id: string, name: string) => Promise<void>;
     favorites: () => Promise<Res<'agent:favorites'>>;
     recent: () => Promise<Res<'agent:recent'>>;
     addFavorite: (

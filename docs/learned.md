@@ -17,6 +17,26 @@ architecture, write the ADR too and link them.
 
 ## The platform
 
+### A terminal that dies in a window you left looks like the window went idle
+`product` · 2026-12-06 · `main/terminal/terminal.service.ts`
+
+The report was "with several windows open, a terminal I come back to after a
+while stops responding". Everything about that points at the platform —
+Chromium throttling a background `WebContents`, a lost WebGL context, focus
+not coming back with the window — and none of it was it. This app draws
+xterm with the DOM renderer, main's batching timer is a Node timer nobody
+throttles, and a throttled page catches up when it is shown. The cause was
+the collision in the entry below: a terminal opened in the *other* window
+took the same `s1`, main replaced the first window's shell with it, and the
+exit that would have closed the tab was dropped because the id now named a
+live session. The tab kept its cursor and its scrollback and had nothing
+behind it — keystrokes went to the other window's shell, and output never
+came. "After a while" was only the time it took to open a terminal
+somewhere else. Not reproduced on demand before the fix, so this is the
+most likely cause rather than a proven one. The general form: when a bug
+needs several windows, suspect what the windows share in main before what
+the OS does to a window in the background.
+
 ### An id unique within a page is not unique in main
 `code` · 2026-11-22 · `main/agent/agent.service.ts`
 
@@ -26,8 +46,9 @@ ADR-0032 made main hold several windows at once, and the agent and terminal
 registries kept keying by the renderer's id alone — so a second window's
 `c1` arrived as a re-start of the first window's `c1`, and replaced it: the
 same id, a different conversation, the first one stopped. The agent registry
-is keyed by `${senderId}:${id}` now. **The terminal registry still is not**,
-and has the same collision between two windows' `s1`. The general form: when
+is keyed by `${senderId}:${id}` now, and since 2026-12-06 so is the terminal
+registry, which had the same collision between two windows' `s1` — see the
+entry above for what it looked like from the outside. The general form: when
 a process starts serving more than one page, every id a page minted has to
 be re-read as a name that only means something with the page attached.
 

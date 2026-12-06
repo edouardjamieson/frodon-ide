@@ -21,6 +21,7 @@ export const COMMAND_LABELS: Record<CommandId, string> = {
   'editor.toggleMarkdown':
     'Show markdown as a page or as source, and SVG as a picture or as code',
   'tab.close': 'Close the tab',
+  'tab.new': 'New shell or conversation, in the focused one',
   'picker.open': 'Go to file',
   'sidebar.toggle': 'Show or hide the sidebar',
   'sidebar.explorer': 'Explorer',

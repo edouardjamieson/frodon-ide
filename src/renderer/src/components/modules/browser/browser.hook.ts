@@ -19,8 +19,20 @@
  * tab to a device size is a React render, and the guest just finds itself in a
  * differently shaped box — which is exactly what a real device would be.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+} from 'react';
 import { BROWSER_PARTITION, type DevtoolsBounds } from '@shared/browser.def';
+import {
+  DEFAULT_DEVTOOLS_SIZE,
+  MAX_DEVTOOLS_SIZE,
+  MIN_DEVTOOLS_SIZE,
+} from '@shared/config.def';
+import { useDevtoolsDock } from '~/lib/config';
 import {
   BLANK_URL,
   fitScale,
@@ -388,6 +400,111 @@ const PROBES = [0, 0.5, 1];
  * menu or a dialog is far wider.
  */
 const PROBE_INSET = 16;
+
+/**
+ * The split between a page and its docked DevTools: which way it runs, how
+ * much the DevTools take, and dragging the line between them.
+ *
+ * The share is held locally while a drag is under way and written to the
+ * user config once, on release — every frame of a drag would otherwise be a
+ * config write, and the file is saved on a timer anyway.
+ *
+ * **The DevTools are hidden for the length of a drag.** They are a native
+ * view, and a native view takes the mouse from the window: a drag that
+ * crossed into them would stop reporting here, and the line would stick.
+ * The component lays a cover over the whole split while `dragging`, which
+ * keeps every move in this document — over the page's guest as well — and,
+ * because `visibleBounds` then finds the cover on top of the pane, hides
+ * the DevTools by the same test that hides them under a dialog. They come
+ * back at the new size when the pointer is let go.
+ */
+export function useDevtoolsSplit() {
+  const { layout, size, setLayout, setSize } = useDevtoolsDock();
+  const splitRef = useRef<HTMLDivElement>(null);
+  const [dragging, setDragging] = useState<number | null>(null);
+  const isDragging = dragging !== null;
+
+  // The pointer leaves the thin line at once, so the cursor is forced onto
+  // the document for the length of the drag, or it flickers back.
+  useEffect(() => {
+    if (!isDragging) return;
+    const previous = document.body.style.cursor;
+    document.body.style.cursor =
+      layout === 'vertical' ? 'row-resize' : 'col-resize';
+    return () => {
+      document.body.style.cursor = previous;
+    };
+  }, [isDragging, layout]);
+
+  /**
+   * The DevTools' share for a pointer at `x`, `y`: the distance from the
+   * pointer to the far edge of the split, since the DevTools are the second
+   * pane. Absolute, as the sidebar's edge is, so a move clamped at a bound
+   * does not leave the line behind the cursor.
+   */
+  const shareAt = useCallback(
+    (x: number, y: number): number | null => {
+      const split = splitRef.current;
+      if (!split) return null;
+      const rect = split.getBoundingClientRect();
+      const share =
+        layout === 'vertical'
+          ? ((rect.bottom - y) / rect.height) * 100
+          : ((rect.right - x) / rect.width) * 100;
+      return Math.min(MAX_DEVTOOLS_SIZE, Math.max(MIN_DEVTOOLS_SIZE, share));
+    },
+    [layout]
+  );
+
+  const onPointerDown = useCallback(
+    (event: PointerEvent<HTMLElement>) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      event.currentTarget.setPointerCapture(event.pointerId);
+      setDragging(size);
+    },
+    [size]
+  );
+
+  const onPointerMove = useCallback(
+    (event: PointerEvent<HTMLElement>) => {
+      if (dragging === null) return;
+      const share = shareAt(event.clientX, event.clientY);
+      if (share !== null) setDragging(share);
+    },
+    [dragging, shareAt]
+  );
+
+  const onPointerUp = useCallback(
+    (event: PointerEvent<HTMLElement>) => {
+      if (dragging === null) return;
+      event.currentTarget.releasePointerCapture(event.pointerId);
+      setSize(dragging);
+      setDragging(null);
+    },
+    [dragging, setSize]
+  );
+
+  /** Back to the default share, as a splitter's double-click is. */
+  const onDoubleClick = useCallback(
+    () => setSize(DEFAULT_DEVTOOLS_SIZE),
+    [setSize]
+  );
+
+  const toggleLayout = useCallback(
+    () => setLayout(layout === 'vertical' ? 'horizontal' : 'vertical'),
+    [layout, setLayout]
+  );
+
+  return {
+    splitRef,
+    layout,
+    size: dragging ?? size,
+    dragging: isDragging,
+    toggleLayout,
+    handle: { onPointerDown, onPointerMove, onPointerUp, onDoubleClick },
+  };
+}
 
 /**
  * How much of a pinned viewport fits, measured rather than assumed.

@@ -2,7 +2,7 @@ import { cn } from 'cn';
 import { TriangleAlert } from 'lucide-react';
 import { BookmarkDrawer, BookmarkGrid } from '~/components/modules/bookmark';
 import { isBlank, useBrowserTab } from '~/lib/browser';
-import { useStageFit, useWebview } from './browser.hook';
+import { useDevtoolsSplit, useStageFit, useWebview } from './browser.hook';
 import BrowserToolbar from './browser-toolbar.component';
 
 /**
@@ -43,6 +43,8 @@ export default function Browser({
     toggleDevTools,
   } = useWebview({ tabId, onFocus });
   const { stageRef, scale } = useStageFit(tab?.viewport ?? null);
+  const { splitRef, layout, size, dragging, toggleLayout, handle } =
+    useDevtoolsSplit();
 
   const viewport = tab?.viewport ?? null;
 
@@ -65,65 +67,102 @@ export default function Browser({
           onReload={reload}
           onStop={stop}
           onToggleDevTools={toggleDevTools}
+          devtoolsLayout={layout}
+          onToggleDevtoolsLayout={toggleLayout}
         />
       ) : null}
 
+      {/* The page and its DevTools. The stage is the first child whichever
+          way this runs and whether or not the DevTools are open, so neither
+          remounts it — the guest inside is created imperatively, and a
+          remount would throw away the page. That is why this is a flex row
+          or column with a line of our own, and not the resizable panels the
+          git view uses, which have to be remounted to change direction. */}
       <div
-        ref={stageRef}
+        ref={splitRef}
         className={cn(
-          'relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-browser-stage',
-          viewport ? 'p-4' : ''
+          'relative flex min-h-0 flex-1',
+          layout === 'vertical' ? 'flex-col' : 'flex-row'
         )}
       >
-        {/*
-         * The frame the guest fills. React owns its size; the hook owns what
-         * is inside it and never touches its geometry.
-         *
-         * A pinned viewport is laid out at its true pixel size and *drawn*
-         * smaller, so the page's media queries answer for the device while the
-         * eye gets the whole of it. Scaling up is not allowed — see
-         * `fitScale`.
-         */}
         <div
-          ref={hostRef}
-          style={
-            viewport
-              ? {
-                  width: viewport.width,
-                  height: viewport.height,
-                  flex: 'none',
-                  transform: `scale(${scale})`,
-                  transformOrigin: 'center center',
-                }
-              : { width: '100%', height: '100%' }
-          }
-          className={cn('flex overflow-hidden', viewport ? 'rounded-sm' : '')}
-        />
+          ref={stageRef}
+          className={cn(
+            'relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden bg-browser-stage',
+            viewport ? 'p-4' : ''
+          )}
+        >
+          {/*
+           * The frame the guest fills. React owns its size; the hook owns what
+           * is inside it and never touches its geometry.
+           *
+           * A pinned viewport is laid out at its true pixel size and *drawn*
+           * smaller, so the page's media queries answer for the device while the
+           * eye gets the whole of it. Scaling up is not allowed — see
+           * `fitScale`.
+           */}
+          <div
+            ref={hostRef}
+            style={
+              viewport
+                ? {
+                    width: viewport.width,
+                    height: viewport.height,
+                    flex: 'none',
+                    transform: `scale(${scale})`,
+                    transformOrigin: 'center center',
+                  }
+                : { width: '100%', height: '100%' }
+            }
+            className={cn('flex overflow-hidden', viewport ? 'rounded-sm' : '')}
+          />
 
-        {/* The start page is the bookmarks, which is what a new tab is for
-            in every browser. It draws its own empty state when nothing has
-            been saved, so there is one component here and not two. */}
-        {tab && isBlank(tab.url) && !tab.loading ? (
-          <BookmarkGrid onNavigate={navigate} />
-        ) : null}
-        {tab?.error ? <LoadError message={tab.error} onRetry={reload} /> : null}
+          {/* The start page is the bookmarks, which is what a new tab is for
+              in every browser. It draws its own empty state when nothing has
+              been saved, so there is one component here and not two. */}
+          {tab && isBlank(tab.url) && !tab.loading ? (
+            <BookmarkGrid onNavigate={navigate} />
+          ) : null}
+          {tab?.error ? (
+            <LoadError message={tab.error} onRetry={reload} />
+          ) : null}
 
-        {/* Last, so it slides over the start page and the load error both. */}
-        {tab ? (
-          <BookmarkDrawer tabId={tabId} url={tab.url} onNavigate={navigate} />
+          {/* Last, so it slides over the start page and the load error both. */}
+          {tab ? (
+            <BookmarkDrawer tabId={tabId} url={tab.url} onNavigate={navigate} />
+          ) : null}
+        </div>
+
+        {/* The DevTools' pane. Empty: main lays a native view over it, at
+            the bounds the hook measures here — see `useWebview`. The line
+            is its own element beside the pane, not an edge of it, because
+            the native view covers the whole pane and would take the drag. */}
+        {tab?.devtools ? (
+          <>
+            <div
+              aria-hidden
+              {...handle}
+              className={cn(
+                'shrink-0 bg-pane-border transition-colors hover:bg-project/60',
+                layout === 'vertical'
+                  ? 'h-1 cursor-row-resize'
+                  : 'w-1 cursor-col-resize',
+                { 'bg-project/60': dragging }
+              )}
+            />
+            <div
+              ref={devtoolsRef}
+              style={{ flexBasis: `${size}%` }}
+              className="shrink-0 grow-0 bg-browser-stage"
+            />
+          </>
         ) : null}
+
+        {/* Over the whole split for the length of a drag: it keeps the
+            pointer in this document over the page's guest, and it hides the
+            DevTools, whose native view would otherwise take the drag. */}
+        {dragging ? <div className="absolute inset-0 z-30" /> : null}
       </div>
-
-      {/* The DevTools' pane. Empty: main lays a native view over it, at the
-          bounds the hook measures here — see `useWebview`. Below the page
-          rather than beside it, because a tile beside code is usually the
-          narrow one, and the DevTools need width more than height. */}
-      {tab?.devtools ? (
-        <div
-          ref={devtoolsRef}
-          className="h-[45%] min-h-24 shrink-0 border-t border-pane-border bg-browser-stage"
-        />
-      ) : null}
     </div>
   );
 }

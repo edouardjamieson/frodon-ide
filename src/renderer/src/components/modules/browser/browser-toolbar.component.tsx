@@ -9,10 +9,13 @@ import {
   ArrowRight,
   Code2,
   LoaderCircle,
+  PanelBottom,
+  PanelRight,
   RotateCw,
   X,
 } from 'lucide-react';
 import { cn } from 'cn';
+import type { PaneLayout } from '@shared/config.def';
 import {
   isBlank,
   useSetDraft,
@@ -51,6 +54,8 @@ export default function BrowserToolbar({
   onReload,
   onStop,
   onToggleDevTools,
+  devtoolsLayout,
+  onToggleDevtoolsLayout,
 }: {
   tab: BrowserTab;
   scale: number;
@@ -60,6 +65,9 @@ export default function BrowserToolbar({
   onReload: () => void;
   onStop: () => void;
   onToggleDevTools: () => void;
+  /** Whether the DevTools sit under the page or beside it. */
+  devtoolsLayout: PaneLayout;
+  onToggleDevtoolsLayout: () => void;
 }) {
   const setDraft = useSetDraft();
   const setViewport = useSetViewport();
@@ -148,6 +156,26 @@ export default function BrowserToolbar({
         enabled={!isBlank(tab.url)}
       >
         <Code2 className="size-3.5" />
+      </NavButton>
+
+      {/* Drawn as where the DevTools would go, not where they are: the
+          button is a move, and its icon is the destination. Disabled with
+          the DevTools shut rather than hidden, for the reason `NavButton`
+          gives. */}
+      <NavButton
+        label={
+          devtoolsLayout === 'vertical'
+            ? 'Dock DevTools to the right'
+            : 'Dock DevTools below'
+        }
+        onClick={onToggleDevtoolsLayout}
+        enabled={tab.devtools}
+      >
+        {devtoolsLayout === 'vertical' ? (
+          <PanelRight className="size-3.5" />
+        ) : (
+          <PanelBottom className="size-3.5" />
+        )}
       </NavButton>
     </div>
   );

@@ -9,11 +9,16 @@
  */
 import { useCallback, useEffect, useMemo } from 'react';
 import {
+  DEFAULT_DEVTOOLS_LAYOUT,
+  DEFAULT_DEVTOOLS_SIZE,
   DEFAULT_FONT_SIZE,
   DEFAULT_MARKDOWN_WIDTH,
   DEFAULT_PANE_LAYOUT,
+  MAX_DEVTOOLS_SIZE,
   MAX_REMEMBERED_PAGE_WIDTHS,
+  MIN_DEVTOOLS_SIZE,
   type MarkdownWidth,
+  type PaneLayout,
 } from '@shared/config.def';
 import { useThemeSwitcher } from '~/lib/theme';
 import { useConfigStore } from './config.store';
@@ -289,6 +294,47 @@ export const useMarkdownWidth = (path: string | null) => {
   );
 
   return { width, setWidth };
+};
+
+/**
+ * Where a page's docked DevTools sit and how much of the tile they take,
+ * with the defaults applied, and the ways to change both.
+ *
+ * Field by field, for the reason `useGitLayouts` is. The defaults are
+ * removed rather than written, so the file stays a list of choices.
+ */
+export const useDevtoolsDock = () => {
+  const layout = useConfigStore(
+    (state) => state.user.browserDevtoolsLayout ?? DEFAULT_DEVTOOLS_LAYOUT
+  );
+  const size = useConfigStore(
+    (state) => state.user.browserDevtoolsSize ?? DEFAULT_DEVTOOLS_SIZE
+  );
+  const update = useConfigStore((state) => state.updateUserConfig);
+
+  const setLayout = useCallback(
+    (next: PaneLayout) =>
+      update({
+        browserDevtoolsLayout:
+          next === DEFAULT_DEVTOOLS_LAYOUT ? undefined : next,
+      }),
+    [update]
+  );
+
+  const setSize = useCallback(
+    (next: number) => {
+      const clamped = Math.round(
+        Math.min(MAX_DEVTOOLS_SIZE, Math.max(MIN_DEVTOOLS_SIZE, next))
+      );
+      update({
+        browserDevtoolsSize:
+          clamped === DEFAULT_DEVTOOLS_SIZE ? undefined : clamped,
+      });
+    },
+    [update]
+  );
+
+  return { layout, size, setLayout, setSize };
 };
 
 /** Whatever the last write said, for a dialog to show. */

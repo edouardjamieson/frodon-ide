@@ -272,6 +272,21 @@ export interface UserConfig {
    * your screen and not about the project.
    */
   agentTranscript?: AgentTranscriptStyle;
+  /**
+   * Whether a page's docked DevTools sit under it or beside it. Absent:
+   * `DEFAULT_DEVTOOLS_LAYOUT`.
+   *
+   * One choice for every browser tile, not one per tab: which way reads
+   * better depends on the shape of the tile you keep a browser in, which is
+   * a fact about your screen, as the git layouts are.
+   */
+  browserDevtoolsLayout?: PaneLayout;
+  /**
+   * How much of the tile the DevTools take, in percent, whichever way it
+   * splits. Absent: `DEFAULT_DEVTOOLS_SIZE`. Whole percents, so a drag
+   * writes a number a person could have typed.
+   */
+  browserDevtoolsSize?: number;
 }
 
 /** One agent's settings. Every field optional; absent means derived. */
@@ -308,6 +323,22 @@ export type PaneLayout = (typeof PANE_LAYOUTS)[number];
  * setting exists for the people whose git window is not.
  */
 export const DEFAULT_PANE_LAYOUT: PaneLayout = 'vertical';
+
+/**
+ * What an absent DevTools layout means: under the page. A tile beside code is
+ * usually the narrow one, and the DevTools need width more than height.
+ */
+export const DEFAULT_DEVTOOLS_LAYOUT: PaneLayout = 'vertical';
+
+/**
+ * How much of a browser tile its docked DevTools take, in percent along the
+ * split, and the bounds a drag is held to. Past them one side is a sliver
+ * too thin to use — and the page's side cannot be dragged shut, because a
+ * page you cannot see is not one the DevTools are much help with.
+ */
+export const DEFAULT_DEVTOOLS_SIZE = 45;
+export const MIN_DEVTOOLS_SIZE = 15;
+export const MAX_DEVTOOLS_SIZE = 85;
 
 /**
  * How an agent's transcript is drawn: as a chat, each side's messages in
@@ -528,6 +559,13 @@ export function isValidFontFamily(value: string): boolean {
 }
 
 /** A font size in range, rounded to a whole pixel, or null. */
+/** A DevTools share in whole percent, or null outside the bounds. */
+export function normalizeDevtoolsSize(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  const size = Math.round(value);
+  return size >= MIN_DEVTOOLS_SIZE && size <= MAX_DEVTOOLS_SIZE ? size : null;
+}
+
 export function normalizeFontSize(value: unknown): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null;
   const size = Math.round(value);
@@ -679,6 +717,12 @@ export function sanitizeUserConfig(value: unknown): UserConfig {
 
   if (isValidAgentTranscript(raw.agentTranscript))
     config.agentTranscript = raw.agentTranscript;
+
+  if (isValidPaneLayout(raw.browserDevtoolsLayout))
+    config.browserDevtoolsLayout = raw.browserDevtoolsLayout;
+
+  const devtoolsSize = normalizeDevtoolsSize(raw.browserDevtoolsSize);
+  if (devtoolsSize !== null) config.browserDevtoolsSize = devtoolsSize;
 
   return config;
 }

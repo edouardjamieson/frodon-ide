@@ -63,6 +63,8 @@ Every field is optional, and that is the model rather than an omission.
 | `agents` (user) | per agent kind: `path`, `permissionMode` — see [agent.md](agent.md) | found on `PATH`, the agent's own mode; an agent with nothing chosen has no entry |
 | `agentEnterSends` (user) | Enter sends to an agent and Shift+Enter breaks the line | off: Shift+Enter sends |
 | `agentTranscript` (user) | `document` — each message a block the width of the tile | `chat` — choosing it removes the key |
+| `browserDevtoolsLayout` (user) | `horizontal` — a page's DevTools beside it; set from the browser toolbar, not a settings page | `vertical` — under the page |
+| `browserDevtoolsSize` (user) | the DevTools' share of the tile, 15–85, whole percent; set by dragging the line | 45 |
 
 The two terminal fields derive from the editor's fields, not from the
 built-in defaults: one font for code wherever it is, until somebody says

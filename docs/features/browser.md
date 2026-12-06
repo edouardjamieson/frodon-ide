@@ -71,7 +71,10 @@ or a menu opened over the pane would sit *under* the DevTools. So
 `visibleBounds` hit-tests a grid of nine points across the pane, and if
 anything else is the topmost element at any of them the view is hidden until
 it is not. That one test also hides the DevTools of a tab at the back, whose
-pane is `visibility: hidden` and never the element hit.
+pane is `visibility: hidden` and never the element hit. The outer points sit
+16px in from the pane's edges, past the tile's rounded corners: Chromium
+hit-tests that clip, and probes a pixel in from the corners found the slot
+behind the tile on every frame, so the DevTools never showed.
 
 - **The guest is named by its `WebContents` id,** read off the element.
   Main honours it only for a `webview` guest whose host is the asking

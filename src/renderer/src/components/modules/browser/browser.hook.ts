@@ -359,10 +359,17 @@ function visibleBounds(pane: HTMLElement): DevtoolsBounds | null {
   const rect = pane.getBoundingClientRect();
   if (rect.width < 1 || rect.height < 1) return null;
 
+  // Inset, and not by a pixel: a tile is clipped to rounded corners, and
+  // Chromium hit-tests that clip — a point inside the pane's box but outside
+  // the curve answers with whatever is behind the tile. The pane sits at the
+  // bottom of its tile, so probes at its own corners failed every frame and
+  // the DevTools were never shown at all.
+  const insetX = Math.min(PROBE_INSET, rect.width / 2);
+  const insetY = Math.min(PROBE_INSET, rect.height / 2);
   for (const fx of PROBES) {
     for (const fy of PROBES) {
-      const x = rect.left + 1 + (rect.width - 2) * fx;
-      const y = rect.top + 1 + (rect.height - 2) * fy;
+      const x = rect.left + insetX + (rect.width - 2 * insetX) * fx;
+      const y = rect.top + insetY + (rect.height - 2 * insetY) * fy;
       const hit = document.elementFromPoint(x, y);
       if (hit !== pane && !pane.contains(hit)) return null;
     }
@@ -373,6 +380,14 @@ function visibleBounds(pane: HTMLElement): DevtoolsBounds | null {
 
 /** Where across the pane to hit-test: corners, edges' middles and centre. */
 const PROBES = [0, 0.5, 1];
+
+/**
+ * How far in from the pane's edges the outer probes sit — past the tile's
+ * corner radius (`rounded-xl`, 12px), with room to spare should it grow. An
+ * overlay narrower than this along an edge is missed, which is the cost: a
+ * menu or a dialog is far wider.
+ */
+const PROBE_INSET = 16;
 
 /**
  * How much of a pinned viewport fits, measured rather than assumed.

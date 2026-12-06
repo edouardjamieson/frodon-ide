@@ -34,6 +34,20 @@ import { AttachmentChip } from './agent-attach.component';
 import { Markdown } from './agent-markdown.component';
 
 /**
+ * How wide a message may grow, as a chat draws it: the person's on the
+ * right, the agent's on the left, neither the whole width of the tile.
+ *
+ * A fraction of the tile so the two sides stay told apart in a narrow one,
+ * and a cap so a wide tile does not stretch a reply into lines too long to
+ * read. The agent's side is the wider of the two because it carries code
+ * blocks, diffs and tables, which wrap badly; the person's is the narrower
+ * because a bubble that ends short of the far edge is what says whose it is.
+ * Its cards share the agent's width, so they line up with its replies.
+ */
+const OWN_WIDTH = 'max-w-[min(80%,40rem)]';
+const AGENT_WIDTH = 'max-w-[min(92%,52rem)]';
+
+/**
  * One row of a transcript.
  *
  * Every row is drawn from Frodon's vocabulary and none from an agent's: a
@@ -65,11 +79,16 @@ export function TranscriptRow({
   switch (entry.kind) {
     case 'user':
       return (
-        <div className="group/message ml-8 flex flex-col items-end gap-1.5 self-end">
+        <div
+          className={cn(
+            'group/message flex flex-col items-end gap-1.5 self-end',
+            OWN_WIDTH
+          )}
+        >
           {entry.text ? (
-            <div className="flex items-start gap-1.5">
+            <div className="flex min-w-0 items-start gap-1.5">
               {onRewind ? <RewindMenu onRewind={onRewind} /> : null}
-              <div className="rounded-lg bg-tab-active px-3 py-2 whitespace-pre-wrap text-fg select-text">
+              <div className="min-w-0 rounded-2xl rounded-br-md bg-button-accent px-3.5 py-2 break-words whitespace-pre-wrap text-button-accent-fg select-text">
                 {entry.text}
               </div>
             </div>
@@ -88,12 +107,24 @@ export function TranscriptRow({
         </div>
       );
     case 'assistant':
-      return <Markdown text={entry.text} onOpenFile={onOpenFile} />;
-    case 'notice':
       return (
         <div
           className={cn(
-            'text-[13px] select-text',
+            'min-w-0 self-start rounded-2xl rounded-bl-md bg-tab-active px-3.5 py-2.5',
+            AGENT_WIDTH
+          )}
+        >
+          <Markdown text={entry.text} onOpenFile={onOpenFile} />
+        </div>
+      );
+    case 'notice':
+      // Said about the conversation rather than by either side of it, so
+      // in the middle, the way a chat app marks the time or a member leaving.
+      return (
+        <div
+          className={cn(
+            'self-center text-center text-[12px] select-text',
+            AGENT_WIDTH,
             entry.tone === 'danger' ? 'text-fg-danger' : 'text-fg-subtle'
           )}
         >
@@ -102,14 +133,16 @@ export function TranscriptRow({
       );
     case 'action':
       return (
-        <ActionCard
-          action={entry.action}
-          result={entry.result}
-          task={task}
-          approval={approval}
-          onRespond={onRespond}
-          onOpenFile={onOpenFile}
-        />
+        <div className={cn('w-full min-w-0 self-start', AGENT_WIDTH)}>
+          <ActionCard
+            action={entry.action}
+            result={entry.result}
+            task={task}
+            approval={approval}
+            onRespond={onRespond}
+            onOpenFile={onOpenFile}
+          />
+        </div>
       );
   }
 }

@@ -491,6 +491,22 @@ thing that turns events into entries. Text arrives as deltas keyed by message
 id and is appended; a message that never streamed — an API error, "Not logged
 in" — arrives whole and is shown whole.
 
+### Drawn as a chat
+
+The transcript reads like a messaging app: what the person sent is a bubble
+on the right in the project's accent, what the agent wrote is a bubble on
+the left, and neither runs the width of the tile. Until this both sides were
+full-width blocks — a reply and the question that prompted it looked alike
+at a glance, and in a wide tile a reply's lines ran too long to read.
+
+Each side is capped twice, in `agent-entry.component.tsx`: a fraction of the
+tile, so the two stay apart in a narrow one, and a fixed width, so a wide
+one does not stretch a reply. The agent's side is the wider — 92% up to
+52rem against 80% up to 40rem — because it carries code blocks, diffs and
+tables, which wrap badly. Its action cards take the same width and sit on
+its side, so a turn's replies and calls line up in one column. A notice,
+which is about the conversation rather than said in it, is centered.
+
 ### The agent can see the editor, and point at it
 
 Each conversation brings two tools of Frodon's own, served in process by the
@@ -673,8 +689,10 @@ arrives.
    at the top of Settings → Agents, swaps the two for every agent at once —
    the composer is the same tile whichever agent is behind it, so it is one
    user setting (`agentEnterSends`) beside `agents`, not a field in each.
-2. The reply streams in. Tool calls appear as cards: a diff for a change, the
-   command line for a command, a one-line receipt for a read or a search.
+2. The message appears as a bubble on the right. The reply streams into a
+   bubble on the left. Tool calls appear as cards on the agent's side: a
+   diff for a change, the command line for a command, a one-line receipt
+   for a read or a search.
 3. A card's file is a link: clicking it opens the file through `openFile`.
 4. Type `/` to see the commands and skills the agent can run. Typing
    narrows the list; the arrows move through it; Tab or Enter puts the name

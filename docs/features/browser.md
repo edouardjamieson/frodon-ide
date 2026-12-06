@@ -52,7 +52,7 @@ Two events run the other way, and they are about reach too:
 window, and `browser:devtools-focused` says a click landed in the DevTools —
 see below.
 
-### DevTools dock under the page
+### DevTools dock in the tile
 
 The DevTools button splits the tile: the page above, its DevTools below at
 45% of the height. A guest cannot use Electron's docked modes, so the
@@ -60,6 +60,34 @@ DevTools are drawn with `setDevToolsWebContents` into a view main owns — and
 it is a `WebContentsView` laid over the window, not a second `<webview>`,
 because a `<webview>` loads the DevTools front end and never connects it to
 the page (learned.md, ADR-0056).
+
+**The split moves.** The line between page and DevTools drags, and a
+double-click puts it back at 45%; the button beside the DevTools toggle docks
+them to the right or back below, drawn as where they would go. Both are
+user settings (`browserDevtoolsLayout`, `browserDevtoolsSize`) and one choice
+for every browser tile, because which way reads better depends on the shape
+of the tile you keep a browser in — a fact about your screen, as the git
+layouts are. The share is held in the hook while a drag is under way and
+written once on release, rather than a config write a frame. It is bounded at
+15% and 85%: past that one side is a sliver, and the page's side cannot be
+dragged shut, since DevTools on a page you cannot see help little.
+
+It is a flex row or column with a line of our own, not the resizable panels
+the git view uses. Those are remounted to change direction, and a remount
+here would remount the stage the guest lives in and throw the page away; as
+it is, the stage is the first child whichever way the split runs and
+whether or not the DevTools are open. The line is its own element beside the
+pane, not an edge of it, because the native view covers the whole pane and
+would take the drag.
+
+**The DevTools are hidden for the length of a drag.** A native view takes
+the mouse from the window, so a drag that crossed into it would stop
+reporting and the line would stick. A cover is laid over the whole split
+while the line is held: it keeps every move in the document, over the page's
+guest too, and because the hit-test below then finds the cover on top of the
+pane, the DevTools hide by the same rule that hides them under a dialog. They
+come back at the new size on release. The cost is a grey pane while you drag,
+in place of live DevTools.
 
 That makes the pane under the page an empty div. The renderer measures it
 every frame and tells main where it is (`browser:devtools-place`), only when
@@ -284,8 +312,8 @@ dropped at attach is a tab whose guest failed to load.
 
 ## Not there yet
 
-- A splitter between the page and its DevTools, and DevTools beside the
-  page rather than under it.
+- DevTools that stay drawn while the split is dragged.
+- DevTools on the left or above, and a per-tab layout.
 - A way to see or clear the shared session's cookies.
 - Per-tab partitions, which would trade the shared login for isolation.
 

@@ -29,6 +29,13 @@ export const DEFAULT_KEYBINDINGS: Keybinding[] = [
   // Closes what the focused window is showing — a file, a shell, a board, a
   // page — and the window itself once there is nothing left in it.
   { chord: 'mod+w', command: 'tab.close' },
+  // Another of what the focused tile holds, where that is a stack of things
+  // nobody has to name first: a shell in a terminal, a conversation in an
+  // agent tile. Anywhere else the chord is declined and reaches the page —
+  // an editor's new tab would need a file, a browser's a page. Free: no menu
+  // here has a New item, and New Window is on `mod+shift+n`, which is where
+  // a second copy of the app belongs when the plain chord means a tab.
+  { chord: 'mod+n', command: 'tab.new' },
   { chord: 'mod+p', command: 'picker.open' },
   { chord: 'mod+b', command: 'sidebar.toggle' },
   // One chord per sidebar module, each naming the module rather than toggling
@@ -91,6 +98,7 @@ export const COMMAND_LABELS: Record<CommandId, string> = {
   'editor.toggleMarkdown':
     'Show markdown as a page or as source, and SVG as a picture or as code',
   'tab.close': 'Close the tab',
+  'tab.new': 'New shell or conversation, in the focused one',
   'picker.open': 'Go to file',
   'sidebar.toggle': 'Show or hide the sidebar',
   'sidebar.explorer': 'Explorer',

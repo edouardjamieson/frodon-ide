@@ -6,7 +6,7 @@ import { useSettingsStore } from '~/lib/settings';
 import { useSidebarStore, type SidebarModule } from '~/lib/sidebar';
 import { useWindowStore } from '~/lib/window';
 import { chordOfEvent, commandFor } from './keybinding.service';
-import type { CommandId } from './keybinding.def';
+import type { CommandId, CommandResult } from './keybinding.def';
 
 /**
  * What each command actually does.
@@ -16,12 +16,13 @@ import type { CommandId } from './keybinding.def';
  * component: every command is a call into a store, which is what makes them
  * runnable from a key, a menu item, or a search field without caring which.
  */
-export function useCommands(): Record<CommandId, () => void> {
+export function useCommands(): Record<CommandId, () => CommandResult> {
   const focusedId = useWindowStore((state) => state.focusedId);
   const closeActiveTab = useWindowStore((state) => state.closeActiveTab);
   const split = useWindowStore((state) => state.split);
   const swap = useWindowStore((state) => state.swap);
   const openGit = useWindowStore((state) => state.openGit);
+  const openTerminal = useWindowStore((state) => state.openTerminal);
   const openAgent = useWindowStore((state) => state.openAgent);
   const openPicker = useFilePickerStore((state) => state.openPicker);
   const openSettings = useSettingsStore((state) => state.openSettings);
@@ -109,12 +110,30 @@ export function useCommands(): Record<CommandId, () => void> {
     else if (isSvgPath(focused.activeFile)) toggleSvgPicture(focusedId);
   }, [focusedId, toggleMarkdownSource, toggleSvgPicture]);
 
+  /**
+   * Another shell in a focused terminal, another conversation in a focused
+   * agent tile — always in *that* tile, never routed elsewhere.
+   *
+   * Declined everywhere else rather than given a fallback. The only fallback
+   * on offer was to open a terminal or a conversation somewhere, and a chord
+   * whose result depends on where you happen to be should do nothing where it
+   * means nothing; `false` lets the key through to the page instead.
+   */
+  const newTab = useCallback((): CommandResult => {
+    const { windows } = useWindowStore.getState();
+    const focused = windows.find((window) => window.id === focusedId);
+    if (focused?.type === 'terminal') openTerminal(focusedId);
+    else if (focused?.type === 'agent') openAgent(focusedId);
+    else return false;
+  }, [focusedId, openTerminal, openAgent]);
+
   return useMemo(
     () => ({
       'file.save': save,
       'editor.find': findInFile,
       'editor.toggleMarkdown': toggleMarkdown,
       'tab.close': () => closeActiveTab(focusedId),
+      'tab.new': newTab,
       'picker.open': () => openPicker(),
       'sidebar.toggle': () => toggleCollapsed(),
       'sidebar.explorer': () => showModule('EXPLORER'),
@@ -146,6 +165,7 @@ export function useCommands(): Record<CommandId, () => void> {
       findInFile,
       toggleMarkdown,
       closeActiveTab,
+      newTab,
       focusedId,
       openPicker,
       toggleCollapsed,
@@ -201,10 +221,13 @@ export const useKeybindingEffect = (): void => {
       if (!command) return;
 
       // Only once something has claimed the chord: an unclaimed key must
-      // reach the editor underneath untouched.
+      // reach the editor underneath untouched. A command can decline a chord
+      // it has no meaning for where focus is — `tab.new` outside a terminal
+      // or an agent tile — and that counts as unclaimed. Running it before
+      // deciding costs nothing: a declining command has done nothing.
+      if (commandsRef.current[command]() === false) return;
       event.preventDefault();
       event.stopPropagation();
-      commandsRef.current[command]();
     };
 
     window.addEventListener('keydown', onKeyDown, true);

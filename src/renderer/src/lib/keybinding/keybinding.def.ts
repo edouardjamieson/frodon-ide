@@ -13,6 +13,7 @@ export type CommandId =
   | 'editor.find'
   | 'editor.toggleMarkdown'
   | 'tab.close'
+  | 'tab.new'
   | 'picker.open'
   | 'sidebar.toggle'
   | 'sidebar.explorer'
@@ -33,6 +34,17 @@ export type CommandId =
   // window, which is a different thing entirely and gets a prefix that says
   // so — see ADR-0032.
   | 'app.newWindow';
+
+/**
+ * What running a command answered.
+ *
+ * Nothing, for almost every command: a chord in the table is claimed
+ * wherever it is pressed. `false` for the few whose meaning depends on the
+ * focused tile and that had none there — `tab.new` in an editor — so the
+ * listener leaves the key alone and the page underneath gets it as if no
+ * binding existed.
+ */
+export type CommandResult = void | false;
 
 /**
  * A chord with the modifiers resolved.

@@ -631,7 +631,8 @@ arrives.
 1. Pick **Agent** on an empty tile, or press `mod+shift+i` anywhere. The
    shortcut adds a tab the way opening a file does: to the focused agent
    tile, else to any agent tile, else to an empty tile, else to a new one.
-   The permission picker starts on the default from Settings → Agents,
+   With an agent tile already focused, `mod+n` adds the tab there and
+   nowhere else. The permission picker starts on the default from Settings → Agents,
    when there is one.
 2. The tile mounts a conversation, which asks main to start it. Main finds
    `claude`, starts it in the project root, and says the conversation is

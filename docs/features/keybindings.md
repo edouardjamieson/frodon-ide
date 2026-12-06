@@ -84,6 +84,25 @@ in the background, with no window to press a key in. Three entry points, one
 command, and `DEFAULT_KEYBINDINGS` stays the only file where a chord is
 written down.
 
+### A chord can mean something only where it is pressed
+
+`mod+n` is a new tab — another shell in a focused terminal tile, another
+conversation in a focused agent tile — and nothing anywhere else. Most apps
+put New Window on that chord; here a second copy of the app is the rarer
+want, and it keeps `mod+shift+n`.
+
+A command whose meaning depends on the focused tile **declines** where it has
+none, by returning `false` from its handler. The listener runs the command
+before claiming the key, and a declined chord counts as unclaimed: no
+`preventDefault`, and the page underneath sees it as if no binding existed.
+The alternative was a fallback — open a terminal somewhere when `mod+n` is
+pressed in an editor — and a chord that does something different depending
+on where you are should do nothing where it means nothing. Every other
+command returns nothing and claims its chord everywhere, as before. The cost:
+on Windows and Linux `mod+n` is Ctrl+N, which a shell reads as next-history,
+and a focused terminal now takes it — the same trade `mod+w` and `mod+f`
+already make there.
+
 **`window.*` means a tile; `app.*` means an OS window.** `window.splitRight`
 splits the workbench; `app.newWindow` opens a second copy of the whole app
 window. The prefixes carry that distinction because the word does not — see
@@ -101,6 +120,7 @@ the app is in the background, which is right for a media key and wrong for
 | `mod+f` | `editor.find` | find in the file on screen |
 | `mod+e` | `editor.toggleMarkdown` | a markdown file as a page or as source; an SVG as a picture or as code |
 | `mod+w` | `tab.close` | the thing in front, then the window |
+| `mod+n` | `tab.new` | a shell in a focused terminal, a conversation in a focused agent tile; declined elsewhere |
 | `mod+p` | `picker.open` | |
 | `mod+b` | `sidebar.toggle` | the only way the panel goes away |
 | `mod+shift+e` | `sidebar.explorer` | shows, never toggles |
@@ -127,6 +147,8 @@ looking at has nothing else it could mean.
   once, on `window`, in the capture phase. A component listener is behind both
   xterm and CodeMirror.
 - **A chord is written once**, as a string, in `DEFAULT_KEYBINDINGS`.
+- **A context-dependent command declines rather than falls back.** It
+  returns `false` where it has no meaning, and the key reaches the page.
 - **`event.repeat` is dropped.** Nothing here is bound to a key worth
   repeating.
 - **Check the menu before claiming a chord.** If Electron's roles own it, the

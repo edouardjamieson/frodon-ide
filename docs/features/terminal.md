@@ -109,7 +109,8 @@ See [ADR-0032](../decisions.md).
 ### Opening a shell
 
 1. `openTerminal` routes to a terminal window — asked for, else focused, else
-   any, else a new one — and always adds a **new** session.
+   any, else a new one — and always adds a **new** session. `mod+n` in a
+   focused terminal tile adds one to that tile.
 2. The renderer mints the id, sizes the emulator, and calls `terminal:create`
    with the project root as `cwd`.
 3. Main spawns the shell and answers with the pid and the program.

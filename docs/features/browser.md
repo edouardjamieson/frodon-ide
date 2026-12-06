@@ -19,6 +19,7 @@ about what a guest page is *not* allowed to be.
 | --- | --- |
 | `main/browser/browser.service.ts` | `hardenWebviews` — the lockdown, and it is all refusal |
 | `main/browser/favicon.service.ts` | `readFavicon` — fetching a page's icon on the guest's session |
+| `main/browser/devtools.service.ts` | `openDevtools`, `placeDevtools` — a page's DevTools in a native view over its tile |
 | `main/browser/shortcut.service.ts` | `forwardShortcuts` — the IDE's chords, caught on their way into a page |
 | `shared/browser.def.ts` | the partition, the scheme list, `isAllowedBrowserUrl` |
 | `renderer/src/lib/browser/browser.def.ts` | tabs, viewports, and the slice of the tag this module touches |
@@ -32,20 +33,62 @@ about what a guest page is *not* allowed to be.
 ### It adds a channel only for what the renderer cannot reach
 
 A `<webview>` is a DOM element, so the address bar, the history, the title
-and the page itself all live in the renderer and cross nothing. Three
-channels exist anyway, and all three are about **reach** rather than drawing:
+and the page itself all live in the renderer and cross nothing. Some
+channels exist anyway, and all of them are about **reach** rather than
+drawing:
 
 | Channel | What the renderer cannot do |
 | --- | --- |
 | `bookmark:list` · `bookmark:save` | touch the disk — a saved page outlives the guest |
 | `browser:favicon` | touch the network — the IDE's CSP forbids it |
+| `browser:devtools-open` · `-place` · `-close` | make a native view — the one thing a page's DevTools can be drawn in |
 
-Anything that seems to need a fourth, for the tab in front of you, is asking
+Anything that seems to need another, for the tab in front of you, is asking
 the renderer to do main's vetting or main to do the renderer's drawing. See
 [bookmarks.md](bookmarks.md), ADR-0028 and ADR-0029.
 
-One event runs the other way, and it is about reach too: `keybinding:command`
-carries a shortcut pressed inside a page back to the window — see below.
+Two events run the other way, and they are about reach too:
+`keybinding:command` carries a shortcut pressed inside a page back to the
+window, and `browser:devtools-focused` says a click landed in the DevTools —
+see below.
+
+### DevTools dock under the page
+
+The DevTools button splits the tile: the page above, its DevTools below at
+45% of the height. A guest cannot use Electron's docked modes, so the
+DevTools are drawn with `setDevToolsWebContents` into a view main owns — and
+it is a `WebContentsView` laid over the window, not a second `<webview>`,
+because a `<webview>` loads the DevTools front end and never connects it to
+the page (learned.md, ADR-0054).
+
+That makes the pane under the page an empty div. The renderer measures it
+every frame and tells main where it is (`browser:devtools-place`), only when
+the answer changed — a frame loop rather than a `ResizeObserver`, because a
+tile moves without resizing when a neighbour's splitter is dragged.
+
+**A native view is drawn above every DOM element.** A dialog, the file picker
+or a menu opened over the pane would sit *under* the DevTools. So
+`visibleBounds` hit-tests a grid of nine points across the pane, and if
+anything else is the topmost element at any of them the view is hidden until
+it is not. That one test also hides the DevTools of a tab at the back, whose
+pane is `visibility: hidden` and never the element hit.
+
+- **The guest is named by its `WebContents` id,** read off the element.
+  Main honours it only for a `webview` guest whose host is the asking
+  window, so a renderer cannot point DevTools at the IDE or at another
+  window's page.
+- **Open is state the store keeps** (`BrowserTab.devtools`), because a guest
+  whose DevTools are drawn this way says `isDevToolsOpened() === false`.
+  It is not restored with the layout.
+- **A view per opening,** destroyed on close, on the tab closing and on the
+  window closing — closing DevTools does not destroy the view they were
+  drawn in, so main does.
+- **A click in the DevTools focuses the tile,** through
+  `browser:devtools-focused`; the click lands on main's view and the
+  renderer would not otherwise know. The IDE's chords work in there as over
+  a page, except `mod+f` and `mod+p`, which the DevTools use for their own
+  search and go-to-source. The IDE's find does nothing in a browser tile,
+  and with the cursor in the DevTools, go-to-source is the file you meant.
 
 ### The IDE's shortcuts work while a page has the focus
 
@@ -238,7 +281,8 @@ dropped at attach is a tab whose guest failed to load.
 
 ## Not there yet
 
-- Devtools for the guest.
+- A splitter between the page and its DevTools, and DevTools beside the
+  page rather than under it.
 - A way to see or clear the shared session's cookies.
 - Per-tab partitions, which would trade the shared login for isolation.
 

@@ -22,7 +22,12 @@
  * in, and the message goes to the host window, never to the page.
  */
 import { type Input, type WebContents } from 'electron';
-import { commandFor, normalizeKey, type Chord } from '@shared/keybinding.def';
+import {
+  commandFor,
+  normalizeKey,
+  type Chord,
+  type CommandId,
+} from '@shared/keybinding.def';
 
 /** `mod` is Cmd on macOS and Ctrl elsewhere — the same split as the renderer. */
 const MAC = process.platform === 'darwin';
@@ -30,8 +35,16 @@ const MAC = process.platform === 'darwin';
 /**
  * Catches the table's chords on their way into `guest`, and runs them in
  * `host` — the window whose document holds the `<webview>`.
+ *
+ * `leave` names commands whose chords the guest keeps. A web page leaves
+ * none; the DevTools leave the two whose chords they use themselves — see
+ * `devtools.service.ts`.
  */
-export function forwardShortcuts(guest: WebContents, host: WebContents): void {
+export function forwardShortcuts(
+  guest: WebContents,
+  host: WebContents,
+  leave: readonly CommandId[] = []
+): void {
   guest.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return;
 
@@ -39,7 +52,7 @@ export function forwardShortcuts(guest: WebContents, host: WebContents): void {
     if (!chord) return;
 
     const command = commandFor(chord);
-    if (!command) return;
+    if (!command || leave.includes(command)) return;
 
     // Swallowed even when it is a repeat, so holding `mod+w` does not run it
     // once and then hand the page forty of them. Only the first press is

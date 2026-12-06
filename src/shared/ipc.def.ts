@@ -73,6 +73,7 @@ import type { TerminalData, TerminalExit, TerminalInfo } from './terminal.def';
 import type { UpdateState } from './update.def';
 import type { FeedbackReport } from './feedback.def';
 import type { CommandId } from './keybinding.def';
+import type { DevtoolsBounds } from './browser.def';
 import type {
   Worktree,
   WorktreeCreateRequest,
@@ -644,6 +645,31 @@ export interface IpcContract {
    */
   'browser:favicon': { req: { url: string }; res: string | null };
 
+  /**
+   * Opens a page's DevTools docked in its tile, hidden until placed.
+   *
+   * The guest is named by its `WebContents` id, which the renderer reads off
+   * the `<webview>` — so main checks that it really is a guest *of the asking
+   * window* before touching it. False when it is not, or is gone.
+   *
+   * A channel because the renderer cannot reach the thing it needs: the
+   * DevTools have to live in a native view main lays over the window, since
+   * a second `<webview>` loads the DevTools but never connects them to the
+   * page. See `main/browser/devtools.service.ts`.
+   */
+  'browser:devtools-open': { req: { guestId: number }; res: boolean };
+  /**
+   * Moves a page's DevTools over the pane left for them, or hides them with
+   * null — the tab went to the back, or something is drawn over the pane.
+   * Sent only when the answer changed.
+   */
+  'browser:devtools-place': {
+    req: { guestId: number; bounds: DevtoolsBounds | null };
+    res: void;
+  };
+  /** Closes a page's DevTools and destroys the view they were drawn in. */
+  'browser:devtools-close': { req: { guestId: number }; res: void };
+
   /** Host facts the renderer can't ask the DOM for. */
   'app:info': { req: void; res: AppInfo };
 
@@ -772,6 +798,13 @@ export interface IpcEvents {
    * this side could only disagree.
    */
   'keybinding:command': { command: CommandId };
+
+  /**
+   * A page's DevTools took the keyboard focus. A click in them lands on a
+   * native view the renderer cannot see, so this is how the tile holding
+   * them becomes the focused one. Sent only to the window holding the page.
+   */
+  'browser:devtools-focused': { guestId: number };
 }
 
 /**
@@ -1006,6 +1039,14 @@ export interface FrodonApi {
   };
   browser: {
     favicon: (url: string) => Promise<Res<'browser:favicon'>>;
+    openDevtools: (guestId: number) => Promise<Res<'browser:devtools-open'>>;
+    placeDevtools: (
+      guestId: number,
+      bounds: DevtoolsBounds | null
+    ) => Promise<Res<'browser:devtools-place'>>;
+    closeDevtools: (guestId: number) => Promise<Res<'browser:devtools-close'>>;
+    /** Subscribes to a page's DevTools taking the focus. Returns an unsubscribe. */
+    onDevtoolsFocused: (listener: (guestId: number) => void) => () => void;
   };
   bookmark: {
     list: () => Promise<Res<'bookmark:list'>>;

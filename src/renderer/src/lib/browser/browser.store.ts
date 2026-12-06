@@ -59,6 +59,12 @@ export const useBrowserStore = create<BrowserStore>((set, get) => ({
     patch(set, get, id, () => ({ viewport }));
   },
 
+  setDevtools: (id, open) => {
+    patch(set, get, id, (tab) =>
+      tab.devtools === open ? null : { devtools: open }
+    );
+  },
+
   report: (id, incoming) => {
     patch(set, get, id, (tab) => {
       // A guest is talkative: `did-stop-loading` fires with the same flags
@@ -125,5 +131,6 @@ function blankTab(id: string, seed?: BrowserTabSeed): BrowserTab {
     // moment later on `page-favicon-updated`, and caching it in the layout
     // file would be storing a site's artwork in a window arrangement.
     favicon: null,
+    devtools: false,
   };
 }

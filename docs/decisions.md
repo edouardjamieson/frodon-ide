@@ -87,6 +87,46 @@ name cleared in the tile stays in the agent's record, which has no unset.
 
 ---
 
+### ADR-0054 — A page's DevTools are a native view laid over its tile
+
+**When** 2026-12-06 · **Status** active · **Touches** browser
+
+**What.** The DevTools button docks a page's DevTools in an empty pane under
+the page instead of opening a window. Main creates a `WebContentsView` per
+opening, points the guest's DevTools at it with `setDevToolsWebContents`,
+and adds it to the OS window; the renderer measures the pane every frame and
+tells main where to put the view, or to hide it.
+
+**Why.** A detached DevTools window is the wrong shape beside a tile, and a
+guest cannot use the docked modes. The design that would have kept this in
+the renderer — a second `<webview>` for the DevTools, as Electron's docs
+show — loads the front end and never connects it (learned.md). A
+`WebContentsView` does connect, and it is a main-process object, so main
+owns it and the renderer only says where. Moving the page itself into a
+`WebContentsView` too was not considered worth it: the page as a DOM element
+is what lets the device preview scale it, the bookmark drawer slide over
+it, and every overlay in the IDE draw on top of it.
+
+**How.** `main/browser/devtools.service.ts` — `openDevtools`,
+`placeDevtools`, `closeDevtools` behind three `browser:devtools-*` channels,
+which name the guest by its `WebContents` id and are honoured only for a
+`webview` guest of the asking window. The pane and its frame loop are in
+`components/modules/browser/browser.hook.ts`; `visibleBounds` hit-tests a
+3×3 grid of points across the pane and reports null when anything else is
+on top — a dialog, the picker, a menu, a tab in front. A click in the view
+is sent back as `browser:devtools-focused` so the tile takes the focus, and
+the IDE's chords are forwarded from it as from a page, except `mod+f` and
+`mod+p`, which the DevTools use themselves.
+
+**Cost.** A native view is drawn over every DOM element, so anything the IDE
+draws over the pane has to make the DevTools disappear rather than sit on
+top of them; a partial overlap that misses all nine points draws under the
+view. While open, the pane costs a measurement and nine hit-tests a frame.
+Bounds lag the DOM by one IPC hop, which can show while a splitter is being
+dragged. The pane's height is fixed at 45% of the tile.
+
+---
+
 ### ADR-0053 — The keybinding table is shared, and main catches its chords in web pages
 
 **When** 2026-12-06 · **Status** active · **Touches** keybindings, browser

@@ -1,4 +1,5 @@
 import { cn } from 'cn';
+import type { KeyboardEvent } from 'react';
 import { GitMerge, X } from 'lucide-react';
 import {
   ResizableHandle,
@@ -29,16 +30,47 @@ import type { GitCommitFile, GitLogCommit } from '@shared/git.def';
  * Files over the patch by default, the same way the commit tab stacks them
  * and for the reason given at `DEFAULT_PANE_LAYOUT`; side by side when the
  * Git page in settings says so.
+ *
+ * The patch is there only while a file of *this* commit is selected. Before
+ * one is picked, and once its preview is closed, the files have the whole
+ * panel — an empty pane saying "pick a file" under a list that already says
+ * so by being a list was half the panel spent on nothing. The pane is left
+ * out of the group rather than collapsed to zero, the same way the history
+ * leaves this whole panel out when no commit is open; the group itself stays
+ * mounted, so the file list keeps its scroll position across the change.
+ *
+ * Escape closes from the inside out: the preview if there is one, then the
+ * commit. One key that peels a layer at a time, rather than two keys to
+ * remember for two kinds of close.
  */
 export default function GitCommitDetail({ commit }: { commit: GitLogCommit }) {
   const { detail, loading, close } = useCommitDetail();
   const layouts = useGitLayouts();
+  const select = useGitStore((state) => state.select);
+  // Only a selection in this commit: the selection is shared with the commit
+  // tab, and a working-tree file picked there is not this panel's preview.
+  const previewing = useGitStore(
+    (state) =>
+      state.selection?.source.kind === 'commit' &&
+      state.selection.source.sha === commit.sha
+  );
+
+  // On the panel rather than on window, so it is heard only once the focus
+  // is in here — which a click on a file row puts there — and never by a git
+  // window that is not the one being used.
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    if (previewing) select(null);
+    else close();
+  };
 
   return (
     // The top border only when the panel sits under the graph. Beside it, the
     // group's own separator is the line, and a border across the top would
     // draw a second edge the graph does not have.
     <div
+      onKeyDown={onKeyDown}
       className={cn(
         'flex h-full min-h-0 flex-col',
         layouts.history === 'vertical' && 'border-t border-pane-border'
@@ -101,15 +133,20 @@ export default function GitCommitDetail({ commit }: { commit: GitLogCommit }) {
         orientation={layouts.commitDetail}
         className="min-h-0 flex-1 border-t border-pane-border"
       >
-        <ResizablePanel id="commit-files" minSize="20%" defaultSize="40%">
+        {/* No default size here and one on the patch, as the history does it:
+            alone, the files take the panel; with the patch, what it leaves. */}
+        <ResizablePanel id="commit-files" minSize="20%">
           <FileList sha={commit.sha} files={detail?.files} loading={loading} />
         </ResizablePanel>
 
-        <ResizableHandle />
-
-        <ResizablePanel id="commit-diff" minSize="20%">
-          <GitDiff />
-        </ResizablePanel>
+        {previewing ? (
+          <>
+            <ResizableHandle />
+            <ResizablePanel id="commit-diff" minSize="20%" defaultSize="60%">
+              <GitDiff />
+            </ResizablePanel>
+          </>
+        ) : null}
       </ResizablePanelGroup>
     </div>
   );
@@ -170,12 +207,19 @@ function FileRow({ sha, file }: { sha: string; file: GitCommitFile }) {
   return (
     <button
       type="button"
+      // A toggle, like the history's rows: clicking the file already being
+      // previewed closes the preview, since there is nothing else a second
+      // click on it could mean.
       onClick={() =>
-        select({
-          path: file.path,
-          source: { kind: 'commit', sha },
-          ...(file.oldPath ? { oldPath: file.oldPath } : {}),
-        })
+        select(
+          selected
+            ? null
+            : {
+                path: file.path,
+                source: { kind: 'commit', sha },
+                ...(file.oldPath ? { oldPath: file.oldPath } : {}),
+              }
+        )
       }
       title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
       className={cn(

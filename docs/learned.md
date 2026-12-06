@@ -17,6 +17,22 @@ architecture, write the ADR too and link them.
 
 ## The platform
 
+### `elementFromPoint` answers through a rounded corner
+`code` · 2026-12-06 · `components/modules/browser/browser.hook.ts`
+
+A box clipped by `overflow: hidden` with a `border-radius` is clipped for
+hit-testing as well as for painting. A point inside a child's bounding box
+but outside the parent's curve is answered with whatever is behind the
+parent — measured on Electron 44 with a 12px radius: a probe a pixel in from
+a bottom corner of a pane at the bottom of the box returned `body`. The
+docked DevTools tested nine points across their pane to tell whether
+something was drawn over it, the pane sits at the bottom of a `rounded-xl`
+tile, and the two bottom-corner probes failed every frame, so the DevTools
+view was never shown and the pane stayed an empty grey box. The tests that
+built it were a bare Electron app with no rounded tile, which is why it
+passed there. Probing hit-test geometry means probing clear of every clip
+between the element and the window.
+
 ### A `<webview>` cannot host another `<webview>`'s DevTools
 `code` · 2026-12-06 · `main/browser/devtools.service.ts`
 

@@ -27,6 +27,7 @@ import {
   rankCommands,
   resolvePath,
   runningBackground,
+  useComposerResize,
   useConversation,
   useConversationTitle,
   useFavoriteName,
@@ -34,6 +35,7 @@ import {
 } from '~/lib/agent';
 import { PROJECT_ENTRY_TYPE, useProjectStore } from '~/lib/project';
 import { useConfigStore } from '~/lib/config';
+import { DEFAULT_AGENT_TRANSCRIPT } from '@shared/config.def';
 import {
   useFilePickerStore,
   useProjectEntries,
@@ -111,6 +113,11 @@ export default function Agent({
   const enterSends = useConfigStore(
     (state) => state.user.agentEnterSends ?? false
   );
+  // Read once here and handed to every row, rather than each row
+  // subscribing for itself.
+  const transcriptStyle = useConfigStore(
+    (state) => state.user.agentTranscript ?? DEFAULT_AGENT_TRANSCRIPT
+  );
   // Local, like the draft: what is attached to a message not yet sent
   // belongs to this composer and to nothing else.
   const [attachments, setAttachments] = useState<AgentAttachment[]>([]);
@@ -136,6 +143,7 @@ export default function Agent({
   const recent = useFilePickerStore((state) => state.recent);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const resize = useComposerResize(inputRef, scrollRef);
   /**
    * Whether the view follows the reply as it streams. True until the person
    * scrolls up to read something, and true again once they scroll back to
@@ -384,6 +392,7 @@ export default function Agent({
           <TranscriptRow
             key={entry.id}
             entry={entry}
+            style={transcriptStyle}
             task={
               entry.kind === 'action'
                 ? (conversation.tasks[entry.id] ?? null)
@@ -464,7 +473,20 @@ export default function Agent({
         </div>
       ) : null}
 
-      <div className="shrink-0 border-t border-pane-border p-2">
+      <div className="relative shrink-0 border-t border-pane-border p-2">
+        {/* The section's top edge, a few pixels either side of the border,
+            drags the message box taller or shorter. */}
+        <div
+          aria-hidden
+          onPointerDown={resize.onPointerDown}
+          onPointerMove={resize.onPointerMove}
+          onPointerUp={resize.onPointerUp}
+          onDoubleClick={resize.onDoubleClick}
+          className={cn(
+            'absolute inset-x-0 -top-1 z-10 h-2 cursor-row-resize transition-colors hover:bg-project/40',
+            { 'bg-project/60': resize.resizing }
+          )}
+        />
         <div
           // Dropping a file anywhere else in the window would navigate the
           // page to it, so the composer claims every drag that carries
@@ -592,6 +614,11 @@ export default function Agent({
             }}
             disabled={ended}
             rows={Math.min(8, Math.max(1, draft.split('\n').length))}
+            // A dragged height outranks the rows the text asks for; until
+            // the box is dragged, it grows with its text up to eight lines.
+            style={
+              resize.height === null ? undefined : { height: resize.height }
+            }
             placeholder={
               ended
                 ? 'This conversation has ended.'
@@ -601,7 +628,10 @@ export default function Agent({
             }
             className={cn(
               'min-w-0 flex-1 resize-none bg-transparent text-[14px] text-fg outline-none placeholder:text-fg-subtle',
-              { 'font-mono text-[13px]': shell }
+              {
+                'font-mono text-[13px]': shell,
+                'flex-none': resize.height !== null,
+              }
             )}
           />
           <div className="flex items-center justify-between gap-2">

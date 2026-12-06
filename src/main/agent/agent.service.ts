@@ -94,6 +94,11 @@ interface Conversation {
    * it is.
    */
   unwrittenName: string | null;
+  /**
+   * The person pressed stop and the turn has not ended yet. The turn that
+   * ends next ends because of it, however the agent words the ending.
+   */
+  interrupted: boolean;
 }
 
 /**
@@ -230,6 +235,7 @@ export async function startConversation(
     timer: null,
     pending: new Map(),
     unwrittenName: null,
+    interrupted: false,
   };
   conversations.set(key, conversation);
 
@@ -354,6 +360,9 @@ export async function sendMessage(
   const cleaned = await cleanAttachments(attachments, cwd);
   const message = typeof text === 'string' ? text : '';
   if (!message.trim() && cleaned.length === 0) return;
+  // A stop pressed after its turn had already ended is about nothing; it
+  // must not mark the turn this message starts.
+  conversation.interrupted = false;
   conversation.run.send(
     message,
     cleaned,
@@ -494,6 +503,7 @@ export async function interruptConversation(
   // otherwise leave its approval cards on screen, waiting on a turn that is
   // no longer listening.
   for (const settle of [...conversation.pending.values()]) settle(DECLINED);
+  conversation.interrupted = true;
   await conversation.run.interrupt();
 }
 
@@ -711,6 +721,16 @@ function ask(
 function emit(conversation: Conversation, event: AgentEvent): void {
   const key = keyOf(conversation.senderId, conversation.id);
   if (conversations.get(key) !== conversation) return;
+
+  // A turn the person stopped is reported by the agent as one that failed —
+  // Claude ends it as `error_during_execution` — and the tile drew that in
+  // red, as though something had gone wrong. The registry is the one place
+  // that saw the stop asked for, so it is the one that says so.
+  if (event.type === 'turn-ended') {
+    if (conversation.interrupted && !event.ok)
+      event = { ...event, error: null, stopped: true };
+    conversation.interrupted = false;
+  }
 
   conversation.buffer.push(event);
 

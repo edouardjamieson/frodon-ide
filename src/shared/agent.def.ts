@@ -257,6 +257,13 @@ export type AgentEvent =
       ok: boolean;
       /** Why it failed, when it did. */
       error: string | null;
+      /**
+       * The person stopped it. Set by the registry, not by a driver: an
+       * agent reports an interrupted turn as one that failed — Claude's
+       * result is `error_during_execution` — and only the registry knows
+       * the interrupt was asked for.
+       */
+      stopped?: true;
       /** What the turn cost, when the agent reports it. */
       costUsd: number | null;
     }

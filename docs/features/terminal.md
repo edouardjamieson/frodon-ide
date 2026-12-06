@@ -53,6 +53,14 @@ whether it is still alive — rather than inventing a window id for the renderer
 to carry. The preload then filters by session id, so a workbench full of
 terminals does not wake every one of them for every chunk.
 
+**A session is named by its window and its id.** The renderer counts from `s1`
+in every page, so main keys its registry by `${senderId}:${id}`, and every
+channel after `terminal:create` — write, resize, kill — looks the session up
+under the asking window's `event.sender`. Keyed by the id alone, a second
+window's first terminal replaced the first window's, which then sat on screen
+dead and sent its keystrokes to the other window's shell. See
+[learned.md](../learned.md).
+
 ### What a real controlling terminal gave us for free
 
 node-pty uses `forkpty`, so the child gets a real controlling terminal with a
@@ -129,6 +137,9 @@ better than a field that always comes back empty.
 
 ## Rules
 
+- **An id from the renderer means nothing without its window.** Every
+  lookup in the registry goes through `keyOf(senderId, id)`; a new channel
+  that names a session takes the sender too.
 - **Nothing about the shell crosses except bytes and a size.** No pid, no
   environment, no process tree. The renderer has an emulator.
 - **The emulator is created by hand, not by JSX**, and mutated through refs. An

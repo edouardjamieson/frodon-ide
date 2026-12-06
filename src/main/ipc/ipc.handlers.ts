@@ -566,13 +566,18 @@ export function registerIpcHandlers(): void {
     createSession(options, event.sender.id)
   );
 
-  handle('terminal:write', ({ id, data }) => writeSession(id, data));
-
-  handle('terminal:resize', ({ id, cols, rows }) =>
-    resizeSession(id, cols, rows)
+  //
+  // And every channel after it names a session the asking window owns: the
+  // id is that window's own, and another window's `s1` is a different shell.
+  handle('terminal:write', ({ id, data }, event) =>
+    writeSession(event.sender.id, id, data)
   );
 
-  handle('terminal:kill', ({ id }) => killSession(id));
+  handle('terminal:resize', ({ id, cols, rows }, event) =>
+    resizeSession(event.sender.id, id, cols, rows)
+  );
+
+  handle('terminal:kill', ({ id }, event) => killSession(event.sender.id, id));
 
   // Agents. Owned by the window that started them, like shells — and unlike
   // a shell, started in a directory main chooses: the asking window's

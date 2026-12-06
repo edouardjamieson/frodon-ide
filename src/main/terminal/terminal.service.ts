@@ -51,7 +51,24 @@ interface Session {
   timer: NodeJS.Timeout | null;
 }
 
+/**
+ * Every live shell, by `keyOf` its window and its id.
+ *
+ * Not by the id alone, which is what it was and what made a terminal go dead
+ * in a window nobody was looking at. The renderer mints ids with a counter
+ * that starts at `s1` in every page, so the second window's first shell
+ * arrived here as a re-create of the first window's `s1` — and a re-create
+ * replaces. The first window's shell was killed, its exit was swallowed
+ * because the id now belonged to someone else, and its tab stayed on screen
+ * with a cursor and nothing behind it: no output, and every keystroke typed
+ * into it written to the *other* window's shell. The agent registry had the
+ * same collision and the same fix; see learned.md.
+ */
 const sessions = new Map<string, Session>();
+
+function keyOf(senderId: number, id: string): string {
+  return `${senderId}:${id}`;
+}
 
 /** Sends a payload to the one window that owns the session. */
 function send(session: Session, channel: string, payload: unknown): void {
@@ -97,10 +114,11 @@ export function createSession(
   { id, cwd, cols, rows }: Req<'terminal:create'>,
   senderId: number
 ): TerminalInfo {
-  const existing = sessions.get(id);
+  const key = keyOf(senderId, id);
+  const existing = sessions.get(key);
   if (existing) {
-    log.info(`replacing session ${id} (pid ${existing.pid})`);
-    killSession(id);
+    log.info(`replacing session ${key} (pid ${existing.pid})`);
+    killSession(senderId, id);
   }
 
   const shell = process.env['SHELL'] ?? DEFAULT_SHELL;
@@ -127,7 +145,7 @@ export function createSession(
     buffer: '',
     timer: null,
   };
-  sessions.set(id, session);
+  sessions.set(key, session);
 
   pty.onData((chunk) => queue(session, chunk));
 
@@ -137,33 +155,45 @@ export function createSession(
     // dev reload replaces one in place. Reporting this exit would then close
     // a tab whose shell is alive and drop it from the registry. So the event
     // only counts while this session is still the one registered.
-    if (sessions.get(id) !== session) return;
+    if (sessions.get(key) !== session) return;
 
     // Whatever the shell printed on its way out goes first, or the goodbye
     // arrives after the obituary.
     flush(session);
-    sessions.delete(id);
+    sessions.delete(key);
     send(session, 'terminal:exit', { id, exitCode, signal });
-    log.info(`session ${id} exited (code ${exitCode})`);
+    log.info(`session ${key} exited (code ${exitCode})`);
   });
 
   installTeardownHooks();
 
-  log.info(`session ${id} on ${shell} (pid ${pty.pid}) in ${cwd || homedir()}`);
+  log.info(
+    `session ${key} on ${shell} (pid ${pty.pid}) in ${cwd || homedir()}`
+  );
   return { id, pid: pty.pid, shell };
 }
 
-export function writeSession(id: string, data: string): void {
-  sessions.get(id)?.pty.write(data);
+/**
+ * Every channel naming a session is answered for the asking window's sessions
+ * only. Another window's `s1` is a different shell, and writing to it is how
+ * keystrokes typed in one window used to land in another.
+ */
+export function writeSession(senderId: number, id: string, data: string): void {
+  sessions.get(keyOf(senderId, id))?.pty.write(data);
 }
 
-export function resizeSession(id: string, cols: number, rows: number): void {
+export function resizeSession(
+  senderId: number,
+  id: string,
+  cols: number,
+  rows: number
+): void {
   // A terminal behind another tab is laid out at zero size. Passing that on
   // would tell every full-screen program it has no room, and they do not
   // recover gracefully from being told the window is 0x0.
   if (cols <= 0 || rows <= 0) return;
 
-  const session = sessions.get(id);
+  const session = sessions.get(keyOf(senderId, id));
   if (!session) return;
 
   try {
@@ -175,11 +205,16 @@ export function resizeSession(id: string, cols: number, rows: number): void {
 }
 
 /** Ends a session and everything its shell started. */
-export function killSession(id: string, walkTree = true): void {
-  const session = sessions.get(id);
+export function killSession(
+  senderId: number,
+  id: string,
+  walkTree = true
+): void {
+  const key = keyOf(senderId, id);
+  const session = sessions.get(key);
   if (!session) return;
 
-  sessions.delete(id);
+  sessions.delete(key);
   if (session.timer) clearTimeout(session.timer);
   killTree(session.pid, 'SIGTERM', walkTree);
 }
@@ -201,7 +236,7 @@ export function killSessionsOf(senderId: number): void {
   if (owned.length === 0) return;
 
   log.info(`window ${senderId} closed — ending ${owned.length} session(s)`);
-  for (const session of owned) killSession(session.id);
+  for (const session of owned) killSession(senderId, session.id);
 }
 
 /**
@@ -217,8 +252,8 @@ export function disposeTerminals(walkTree = true): void {
   if (sessions.size > 0) {
     log.info(`tearing down ${sessions.size} session(s)`);
   }
-  for (const session of [...sessions.values()]) {
-    sessions.delete(session.id);
+  for (const [key, session] of [...sessions.entries()]) {
+    sessions.delete(key);
     if (session.timer) clearTimeout(session.timer);
     killTree(session.pid, 'SIGKILL', walkTree);
   }

@@ -319,12 +319,16 @@ export type AgentEvent =
 /**
  * Something sent along with a message.
  *
- * Two shapes, because they reach an agent two ways. A **path** is a file or
+ * Three shapes, because they reach an agent three ways. A **path** is a file or
  * folder in the project, and goes as a reference the agent reads with its
  * own tools — it can read the project anyway, and inlining a folder is not a
  * thing a message can do. An **image** goes as the image itself, because the
  * point of pasting a screenshot is that the agent sees it, and a screenshot
  * has no path to read.
+ *
+ * A **text** is a long paste — a log, a markdown document, a stack trace —
+ * held as a chip in the composer instead of filling the box, and sent as
+ * part of the message, as though it had been typed there.
  *
  * Nothing outside the project is attached by path: the picker only offers
  * the project's tree, and main drops any path that resolves outside it.
@@ -339,7 +343,21 @@ export type AgentAttachment =
       mediaType: AgentImageType;
       /** Base64, without a `data:` prefix. */
       data: string;
+    }
+  | {
+      kind: 'text';
+      /** What its chip says — "Pasted text · 42 lines". */
+      name: string;
+      text: string;
     };
+
+/**
+ * The longest paste a message carries as a text attachment, in characters
+ * — about 25,000 tokens, a long log or a whole document. Past it the paste
+ * is refused in the composer: a paste that size is a file, and attaching
+ * the file lets the agent read only the part it needs.
+ */
+export const AGENT_TEXT_LIMIT = 100_000;
 
 /**
  * The image formats an agent is sent, which are the four the model reads.

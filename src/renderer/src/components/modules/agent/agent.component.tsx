@@ -22,6 +22,7 @@ import {
 import {
   commandQuery,
   imageAttachment,
+  pastedText,
   mentionAt,
   rankCommands,
   resolvePath,
@@ -183,6 +184,16 @@ export default function Agent({
     setCaret(at);
     setMenuIndex(0);
     setDismissed(null);
+  };
+
+  /**
+   * A pasted text's chip, clicked: the text goes into the box where the
+   * caret was, for the paste that was meant to be edited after all.
+   */
+  const expandPaste = (text: string) => {
+    const at = Math.min(caret, draft.length);
+    edit(draft.slice(0, at) + text + draft.slice(at), at + text.length);
+    inputRef.current?.focus();
   };
 
   /**
@@ -494,6 +505,16 @@ export default function Agent({
                       current.filter((_, at) => at !== index)
                     )
                   }
+                  onExpand={
+                    attachment.kind === 'text'
+                      ? () => {
+                          setAttachments((current) =>
+                            current.filter((_, at) => at !== index)
+                          );
+                          expandPaste(attachment.text);
+                        }
+                      : undefined
+                  }
                 />
               ))}
             </div>
@@ -544,14 +565,30 @@ export default function Agent({
             }}
             onKeyDown={onKeyDown}
             onPaste={(event) => {
-              // Only a paste that carries images is taken over; text pastes
-              // as text, which is nearly every paste.
               const images = [...event.clipboardData.files].filter((file) =>
                 file.type.startsWith('image/')
               );
-              if (images.length === 0) return;
+              if (images.length > 0) {
+                event.preventDefault();
+                void takeImages(images);
+                return;
+              }
+              // A long paste becomes a chip, the way a screenshot does,
+              // rather than a wall of text the message has to be typed
+              // around; a short one goes in as text, which is nearly every
+              // paste. Never in a `!` command, which is one line for a shell
+              // and is edited where it is.
+              if (shell) return;
+              const pasted = pastedText(
+                event.clipboardData.getData('text/plain')
+              );
+              if (pasted === null) return;
               event.preventDefault();
-              void takeImages(images);
+              if (typeof pasted === 'string') setRefusal(pasted);
+              else {
+                setRefusal(null);
+                attach([pasted]);
+              }
             }}
             disabled={ended}
             rows={Math.min(8, Math.max(1, draft.split('\n').length))}

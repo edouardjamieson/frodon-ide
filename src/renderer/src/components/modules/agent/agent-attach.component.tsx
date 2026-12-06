@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from 'cn';
-import { Search, X } from 'lucide-react';
+import { ClipboardPaste, Search, X } from 'lucide-react';
 import type { AgentAttachment } from '@shared/agent.def';
 import FileIcon from '~/components/utils/file-icon';
 import { imageSource } from '~/lib/agent';
@@ -36,23 +36,65 @@ export function matchFiles(
   return recent.flatMap((path) => byPath.get(path) ?? []).slice(0, 8);
 }
 
+/** How much of a pasted text its chip's tooltip shows. */
+const PASTE_PREVIEW = 600;
+
 /**
- * One attachment, as a chip: a file's icon and name, a folder's, or the
- * image itself, small.
+ * One attachment, as a chip: a file's icon and name, a folder's, the image
+ * itself, small, or a paste by how long it is.
  *
  * Used twice — in the composer, with a ×, and on a sent message, where a
  * file's chip opens it. A folder has nowhere to open, and an image is
- * already all there is of it, so neither is a link.
+ * already all there is of it, so neither is a link. A paste in the composer
+ * goes back into the box when clicked, for the paste that was meant to be
+ * edited; on a sent message its tooltip shows how it begins.
  */
 export function AttachmentChip({
   attachment,
   onRemove,
   onOpen,
+  onExpand,
 }: {
   attachment: AgentAttachment;
   onRemove?: () => void;
   onOpen?: (path: string) => void;
+  /** Puts a pasted text back into the message box as text. */
+  onExpand?: () => void;
 }) {
+  if (attachment.kind === 'text') {
+    const preview =
+      attachment.text.length > PASTE_PREVIEW
+        ? `${attachment.text.slice(0, PASTE_PREVIEW)}…`
+        : attachment.text;
+    return (
+      <span
+        title={
+          onExpand ? `${preview}\n\nClick to put it in the message` : preview
+        }
+        onClick={onExpand}
+        className={cn(
+          'flex max-w-56 shrink-0 items-center gap-1.5 rounded-md border border-pane-border bg-input py-0.5 pr-1 pl-1.5 text-[12px] text-fg-muted',
+          { 'cursor-pointer hover:text-fg': onExpand }
+        )}
+      >
+        <ClipboardPaste className="size-3.5 shrink-0" />
+        <span className="truncate">{attachment.name}</span>
+        {onRemove ? (
+          <button
+            aria-label={`Remove ${attachment.name}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              onRemove();
+            }}
+            className="flex size-4 shrink-0 cursor-pointer items-center justify-center rounded hover:text-fg"
+          >
+            <X className="size-3" />
+          </button>
+        ) : null}
+      </span>
+    );
+  }
+
   if (attachment.kind === 'image') {
     return (
       <span className="group/chip relative shrink-0" title={attachment.name}>

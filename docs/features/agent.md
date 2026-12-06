@@ -399,8 +399,9 @@ is actually on.
 
 ### Attachments are project paths, or images handed over
 
-A message can carry files and folders from the project, and images. They
-reach the agent two ways, because they are two different things to it. A
+A message can carry files and folders from the project, images, and long
+pastes. The first two reach the agent two ways, because they are two
+different things to it. A
 **path** goes as a list under the text — "Attached from the project — read
 these" — for the agent to open with its own tools: it reads the project
 that way already, and a folder cannot be pasted into a message anyway. An
@@ -421,6 +422,19 @@ PNG, JPEG, GIF or WebP and at most 5 MB, the API's own limit.
 The list's wording is load-bearing. With a bare "Attached:", a message
 holding a screenshot and a file had the agent take "the attached file" to
 mean the image, and never read the file.
+
+**A long paste is a third kind, held as a chip.** A paste of three lines or
+more, or past 500 characters on one, becomes a `text` attachment — "Pasted
+text · 42 lines" — instead of filling the box (`pastedText`). A log or a
+markdown document pasted into the box pushed whatever was typed around it
+out of sight, and nobody edits one inside a message box. A word, a path or
+a one-line command still goes in as text, and nothing is chipped in a `!`
+command. It reaches the agent as though it had been typed: the driver puts
+each paste after the message's own text, which is what Claude's terminal
+does with its `[Pasted text]` placeholders, so the agent reads it in place
+rather than being told to go and read something. Main holds it to
+`AGENT_TEXT_LIMIT`, 100,000 characters; the composer refuses a longer one
+with a line saying to save it as a file and attach that.
 
 ### Favorites are a choice; the agent already stores everything
 
@@ -799,8 +813,12 @@ arrives.
    still reads and the agent is still told to read them. An `@` only counts
    at the start of a word, so an email address opens nothing.
 4. Drag a file or folder from the explorer onto the composer to attach it.
-5. A chip's × takes it off. A message can be only attachments.
-6. On the sent message, the chips stay: a file's opens it in the editor.
+5. Paste anything three lines long or more — a log, a stack trace, a
+   markdown document — and it becomes a chip saying how many lines it is,
+   rather than text in the box. Its tooltip shows how it begins; clicking
+   it puts it back into the box as text, at the caret.
+6. A chip's × takes it off. A message can be only attachments.
+7. On the sent message, the chips stay: a file's opens it in the editor.
 
 ### Renaming one
 
@@ -966,7 +984,8 @@ arrives.
   is not restored; the conversation is in Recent under its name.
 - **Attachments in a reopened conversation.** A replayed message shows its
   text, with the attached paths as the list the agent was sent; its images
-  are not drawn.
+  are not drawn, and a pasted text is drawn whole inside it rather than as
+  its chip.
 - **An approval open when the app quit.** It comes back as a card without
   buttons, closed as not finished; the agent asks again if it still needs
   to.

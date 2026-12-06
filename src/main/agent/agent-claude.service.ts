@@ -645,12 +645,15 @@ function startClaude({
 /**
  * A message and what is attached to it, as Claude reads a user turn.
  *
- * Files and folders are listed under the text by their path from the
- * project root, for Claude to open with its own tools — that is how it
+ * Pasted text goes straight after what was typed, as though it had been
+ * typed there — the chip was only ever a way to keep the composer short,
+ * and Claude's terminal expands its own `[Pasted text]` placeholders the
+ * same way. Files and folders are listed under the text by their path from
+ * the project root, for Claude to open with its own tools — that is how it
  * reads the project already, and a list it can act on beats a file pasted
  * whole into the turn. Images go as image blocks after the text, so Claude
- * sees them without a tool call. A message with neither stays a string,
- * which is what it was before attachments existed.
+ * sees them without a tool call. A message with no attachments stays a
+ * string, which is what it was before attachments existed.
  */
 function contentOf(
   text: string,
@@ -679,8 +682,13 @@ function contentOf(
       : []
   );
 
+  const pasted = attachments.flatMap((attachment) =>
+    attachment.kind === 'text' ? [attachment.text] : []
+  );
+
   const written = [
     text,
+    ...pasted,
     paths.length > 0
       ? `Attached from the project — read these:\n${paths.join('\n')}`
       : '',

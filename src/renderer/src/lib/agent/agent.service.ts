@@ -9,6 +9,7 @@
 import {
   AGENT_IMAGE_LIMIT,
   AGENT_IMAGE_TYPES,
+  AGENT_TEXT_LIMIT,
   type AgentAttachment,
   type AgentCommand,
   type AgentEvent,
@@ -304,6 +305,35 @@ export async function imageAttachment(
         : `Screenshot ${new Date().toLocaleTimeString()}`,
     mediaType,
     data: url.slice(url.indexOf(',') + 1),
+  };
+}
+
+/**
+ * When a paste is held as a chip rather than typed into the box: three
+ * lines or more, or a single run longer than a paragraph. A word, a path or
+ * a one-line command goes in as text, where it can be edited in place; a
+ * document, a log or a stack trace would push what was typed out of sight,
+ * and nobody edits one inside a message box.
+ */
+const PASTE_CHIP_LINES = 3;
+const PASTE_CHIP_CHARS = 500;
+
+/**
+ * A paste as a text attachment, or null for one that belongs in the box —
+ * or a reason, for one too long to send at all.
+ */
+export function pastedText(text: string): AgentAttachment | string | null {
+  const lines = text.replace(/\n+$/, '').split('\n').length;
+  if (lines < PASTE_CHIP_LINES && text.length <= PASTE_CHIP_CHARS) return null;
+  if (text.length > AGENT_TEXT_LIMIT)
+    return `That paste is ${text.length.toLocaleString()} characters; the limit is ${AGENT_TEXT_LIMIT.toLocaleString()}. Save it to a file in the project and attach that instead.`;
+  return {
+    kind: 'text',
+    name:
+      lines > 1
+        ? `Pasted text · ${lines} lines`
+        : `Pasted text · ${text.length.toLocaleString()} characters`,
+    text,
   };
 }
 

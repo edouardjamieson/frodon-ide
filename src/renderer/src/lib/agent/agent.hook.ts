@@ -386,10 +386,16 @@ export function useRunningConversations(): string[] {
 const TITLE_LENGTH = 80;
 
 /**
- * What to call a conversation where its tab's number means nothing: its
- * favorite name, else the first line of the first thing it was asked, else
- * null for one nothing has been said in yet. A string out of the selector,
- * so a row re-renders when this changes and not on every delta of a reply.
+ * What to call a conversation, in its tab and in the sidebar: its favorite
+ * name, else the name it was renamed to, else the first line of the first
+ * thing it was asked, else null for one nothing has been said in yet. A
+ * string out of the selector, so a tab re-renders when this changes and not
+ * on every delta of a reply.
+ *
+ * The first message rather than a title the agent generates: Claude writes
+ * one, but only into its own record and only after a turn or two, and a tab
+ * called "Agent 2" for that long is the thing this replaced. What a person
+ * asks first is nearly always what the conversation is about.
  */
 export function useConversationTitle(id: string): string | null {
   return useAgentStore((state) => {
@@ -403,6 +409,7 @@ export function useConversationTitle(id: string): string | null {
       );
       if (favorite) return favorite.name;
     }
+    if (conversation.name) return conversation.name;
     const first = conversation.entries.find((entry) => entry.kind === 'user');
     const line = first?.text.trim().split('\n')[0]?.trim();
     if (!line) return null;
@@ -410,6 +417,43 @@ export function useConversationTitle(id: string): string | null {
       ? `${line.slice(0, TITLE_LENGTH - 1)}…`
       : line;
   });
+}
+
+/**
+ * Renames a conversation from its tab. A favorite is renamed as a favorite,
+ * since that name is what the sidebar and every other window show; any
+ * other conversation keeps the name in this store, and main writes it into
+ * the agent's own record too, so the Recent tab — and `claude --resume` in a
+ * terminal — find it under that name after the tab is gone.
+ *
+ * An empty name goes back to the first message, except on a favorite,
+ * which always has a name.
+ */
+export function useRenameConversation(): (id: string, name: string) => void {
+  return useCallback((id: string, name: string) => {
+    const { conversations, favorites, update } = useAgentStore.getState();
+    const conversation = conversations[id];
+    if (!conversation) return;
+    const clean = name.replace(/\s+/g, ' ').trim();
+    const favorite = conversation.session
+      ? favorites?.find(
+          (entry) =>
+            entry.kind === conversation.kind &&
+            entry.session === conversation.session
+        )
+      : undefined;
+    if (favorite) {
+      if (clean && clean !== favorite.name)
+        void window.frodon.agent.renameFavorite(
+          favorite.kind,
+          favorite.session,
+          clean
+        );
+      return;
+    }
+    update(id, (current) => ({ ...current, name: clean || null }));
+    void window.frodon.agent.rename(id, clean);
+  }, []);
 }
 
 /**

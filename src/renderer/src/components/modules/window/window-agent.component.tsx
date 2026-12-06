@@ -1,5 +1,6 @@
 import { cn } from 'cn';
 import { Heart, Plus, TriangleAlert, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_AGENT,
   useAgentProblem,
@@ -7,6 +8,7 @@ import {
   useConversationTitle,
   useConversationWaiting,
   useFavoriteName,
+  useRenameConversation,
   useRunningConversations,
 } from '~/lib/agent';
 import {
@@ -52,9 +54,12 @@ export function AgentWindowHeader({ window: win }: { window: AgentWindow }) {
 }
 
 /**
- * One tab chip, subscribed to its own conversation's status and nothing
- * else — a reply streaming in one tab must not re-render its neighbours. The
- * icon is the status; see `ConversationIcon`.
+ * One tab chip, subscribed to its own conversation's status and title and
+ * nothing else — a reply streaming in one tab must not re-render its
+ * neighbours. The icon is the status; see `ConversationIcon`.
+ *
+ * Its label is the conversation's title — the first thing it was asked,
+ * until someone renames it. Double-clicking the label renames it in place.
  *
  * Closing it closes the tab, not the conversation: one that has been talked
  * to keeps running and is listed in the sidebar's Agents view.
@@ -73,22 +78,41 @@ function ConversationTab({
   onClose: () => void;
 }) {
   const favoriteName = useFavoriteName(id);
+  const title = useConversationTitle(id);
+  const rename = useRenameConversation();
+  const [renaming, setRenaming] = useState(false);
+  // Numbered by position, like shells, until something has been said — so
+  // closing the first of three new tabs does not leave "2" and "3" behind.
+  const label = title ?? `Agent ${index + 1}`;
 
   return (
     <div
       onMouseDown={onActivate}
+      title={renaming ? undefined : label}
       className={cn(
         'group/tab flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md pr-1 pl-2 text-[12px] transition-colors',
         active ? 'bg-tab-active text-fg' : 'text-fg-muted hover:bg-tab-inactive'
       )}
     >
       <ConversationIcon id={id} />
-      {/* Numbered by position, like shells, so closing the first of three
-          does not leave "2" and "3" behind — unless it is a favorite, and so
-          has a name of its own, with the heart that says why. */}
-      <span className="max-w-40 truncate">
-        {favoriteName ?? `Agent ${index + 1}`}
-      </span>
+      {renaming ? (
+        <TabNameField
+          initial={title ?? ''}
+          placeholder={`Agent ${index + 1}`}
+          onCommit={(name) => {
+            setRenaming(false);
+            if (name !== (title ?? '')) rename(id, name);
+          }}
+          onCancel={() => setRenaming(false)}
+        />
+      ) : (
+        <span
+          onDoubleClick={() => setRenaming(true)}
+          className="max-w-40 truncate"
+        >
+          {label}
+        </span>
+      )}
       {favoriteName !== null ? (
         <Heart
           aria-label="Favorite"
@@ -96,7 +120,7 @@ function ConversationTab({
         />
       ) : null}
       <button
-        aria-label={`Close agent ${index + 1}`}
+        aria-label={`Close ${label}`}
         onMouseDown={(event) => {
           event.stopPropagation();
           onClose();
@@ -109,6 +133,61 @@ function ConversationTab({
         <X className="size-3" />
       </button>
     </div>
+  );
+}
+
+/**
+ * The tab's label as a field. Not the sidebar's `NameField`, whose empty
+ * name cancels: here an empty name is a choice — the tab goes back to
+ * calling itself after its first message.
+ */
+function TabNameField({
+  initial,
+  placeholder,
+  onCommit,
+  onCancel,
+}: {
+  initial: string;
+  placeholder: string;
+  onCommit: (name: string) => void;
+  onCancel: () => void;
+}) {
+  const ref = useRef<HTMLInputElement | null>(null);
+  const [value, setValue] = useState(initial);
+  /** Escape must not then be undone by the blur it causes. */
+  const cancelled = useRef(false);
+
+  useEffect(() => {
+    ref.current?.focus();
+    ref.current?.select();
+  }, []);
+
+  return (
+    <input
+      ref={ref}
+      value={value}
+      placeholder={placeholder}
+      aria-label="Conversation name"
+      // The tab activates on mousedown; a click placing the caret must not
+      // also count as one on the tab.
+      onMouseDown={(event) => event.stopPropagation()}
+      onChange={(event) => setValue(event.target.value)}
+      onBlur={() => {
+        if (!cancelled.current) onCommit(value.trim());
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          event.currentTarget.blur();
+        }
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          cancelled.current = true;
+          onCancel();
+        }
+      }}
+      className="h-5 w-40 rounded border border-focus-ring bg-input-surface px-1 text-[12px] text-fg outline-none select-text"
+    />
   );
 }
 

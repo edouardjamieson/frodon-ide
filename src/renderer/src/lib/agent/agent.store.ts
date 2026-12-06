@@ -33,6 +33,7 @@ export const useAgentStore = create<AgentStore>((set) => ({
           context: null,
           costUsd: 0,
           session: null,
+          name: null,
         },
       },
     }));

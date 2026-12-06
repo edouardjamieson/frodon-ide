@@ -25,6 +25,7 @@ import {
   getSessionMessages,
   listSessions,
   query,
+  renameSession,
   tool,
   type PermissionMode,
   type PermissionUpdate,
@@ -176,6 +177,25 @@ export const claudeDriver: AgentDriver = {
     } catch (error) {
       log.error('could not list claude sessions', error);
       return [];
+    }
+  },
+
+  async rename(cwd, session, name) {
+    if (!SESSION_ID.test(session)) return false;
+    try {
+      // Asked first: `renameSession` appends to the session's file, and a
+      // conversation nothing has been said in has no file yet — appending
+      // would leave a session holding a title and nothing else, listed in
+      // `claude --resume` as a conversation that never happened.
+      if (!(await getSessionInfo(session, { dir: cwd }))) return false;
+      // A `custom-title` entry, the one `/rename` writes, so the terminal's
+      // list and `recent` both read it as the person's title over the one
+      // Claude generated.
+      await renameSession(session, name, { dir: cwd });
+      return true;
+    } catch (error) {
+      log.error(`could not rename claude session ${session}`, error);
+      return false;
     }
   },
 

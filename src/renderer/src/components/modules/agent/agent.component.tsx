@@ -27,6 +27,7 @@ import {
   resolvePath,
   runningBackground,
   useConversation,
+  useConversationTitle,
   useFavoriteName,
   wakeConversation,
 } from '~/lib/agent';
@@ -96,6 +97,9 @@ export default function Agent({
     runCommand,
   } = useConversation(conversationId);
   const favoriteName = useFavoriteName(conversationId);
+  // The tab's own name, so a conversation renamed before it is made a
+  // favorite keeps that name rather than going back to its first message.
+  const title = useConversationTitle(conversationId);
 
   const bp = useWindowBreakpoints(windowId);
   const mdOrHigher = bp.atLeast('md');
@@ -147,9 +151,6 @@ export default function Agent({
   if (!conversation) return null;
 
   const { status, approvals } = conversation;
-  const firstMessage = conversation.entries.find(
-    (entry) => entry.kind === 'user'
-  );
   const working = status === 'working';
   const ended = status === 'ended';
 
@@ -572,8 +573,10 @@ export default function Agent({
               session={conversation.session}
               favoriteName={favoriteName}
               suggestion={
-                firstMessage?.kind === 'user'
-                  ? firstMessage.text.replace(/\s+/g, ' ').slice(0, 60)
+                // Only once something has been said, renamed or not: before
+                // that the agent has no record for a favorite to point at.
+                conversation.entries.some((entry) => entry.kind === 'user')
+                  ? title
                   : null
               }
             />

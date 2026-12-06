@@ -27,7 +27,7 @@ must not silently clobber them either.
 | `components/modules/editor/editor-markdown-html.service.ts` | HTML in a markdown file: the allowlist, and which containers are open |
 | `components/modules/editor/editor-markdown-picture.service.ts` | reading a picture a page points at, for `![]()` and `<img>` alike |
 | `components/modules/editor/editor-markdown-slash.service.ts` | the `/` menu |
-| `components/modules/editor/editor-markdown.constant.ts` | which nodes are blocks, and what `/` offers |
+| `components/modules/editor/editor-markdown.constant.ts` | which nodes are blocks, what `/` offers, and the page widths in pixels |
 | `renderer/src/lib/editor/` | `dirty`, `pendingSave`, `pendingFind` — what the rest of the app knows about open documents |
 | `renderer/src/lib/file-watch/` | the subscription that says a file moved |
 | `main/watch/` | per-path mtime and size, for the files windows said they had open |
@@ -185,6 +185,22 @@ the code chrome — line numbers, folding, the active line — and the page has
 none of those, because a wrapped paragraph is one line of the file however
 many it fills on screen.
 
+**Each file has its own width.** Readable (760px, about eighty characters of
+prose), wide (1160px, room for a table or a code block the measure would
+squeeze into a scroll) or full (the tile, less the page's padding), picked
+from three small drawings in the page's top-left corner — across from Source,
+so the two are not read as one control. Per file because the width a page
+wants is a fact about the page: a changelog reads best in the measure, a doc
+of wide tables wants the tile, and one switch would be flipped back every
+time the other kind came up. The choice is kept in the user config as
+`markdownWidths`, keyed by absolute path — how you like to read a file is
+not something a pull request should carry — with the default stored as
+nothing and the two hundred newest choices kept. It reaches CodeMirror as
+`--md-page-width` on the editor's host element, which the content's
+`max-width` reads, so switching width or tab is one style write and no
+document is reconfigured. Names map to pixels in `MARKDOWN_PAGE_WIDTHS`;
+only the names are stored.
+
 **The block is the unit.** The innermost of a paragraph, a heading, a task, a
 rule or a link reference around the cursor, widened to whole lines; a fence, a
 table or an HTML block revealed whole wherever the cursor is in it
@@ -306,6 +322,9 @@ Backspace that removes a marker.
 5. Mod-click a rendered link to a file to open it in a tab.
 6. `mod+e`, or the button, flips the window to plain source with line numbers,
    and back. The choice is per window and holds across its markdown tabs.
+7. The three drawings in the top-left corner set how wide this file's page
+   runs — readable, wide or the whole tile. Each file remembers its own, across
+   panes and restarts.
 
 ### Looking at an SVG
 
@@ -367,6 +386,9 @@ Backspace that removes a marker.
 - No callouts (`> [!note]`), math, footnotes or wiki links — each is a node or
   an extension to the grammar and a case in `decorate`.
 - Code typed inside a fence is not auto-indented by its own language.
+- A page width is remembered by path, so a file renamed or moved forgets it,
+  and the same file in two worktrees is two files. There is no default width
+  to set for files never chosen; that is always readable.
 
 - Other binary files still open as text. A file that is neither a known
   picture nor valid UTF-8 wants a "binary file" placeholder rather than a

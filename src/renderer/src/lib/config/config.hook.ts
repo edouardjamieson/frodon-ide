@@ -8,7 +8,13 @@
  * single store that every window on the page shares.
  */
 import { useCallback, useEffect, useMemo } from 'react';
-import { DEFAULT_FONT_SIZE, DEFAULT_PANE_LAYOUT } from '@shared/config.def';
+import {
+  DEFAULT_FONT_SIZE,
+  DEFAULT_MARKDOWN_WIDTH,
+  DEFAULT_PANE_LAYOUT,
+  MAX_REMEMBERED_PAGE_WIDTHS,
+  type MarkdownWidth,
+} from '@shared/config.def';
 import { useThemeSwitcher } from '~/lib/theme';
 import { useConfigStore } from './config.store';
 import {
@@ -244,6 +250,45 @@ export const useGitLayouts = (): GitLayouts => {
     }),
     [history, commitDetail, commit]
   );
+};
+
+/**
+ * How wide the markdown page for one file runs, with the default applied,
+ * and the way to change it.
+ *
+ * The selector returns a string, so a choice made for another file — or a
+ * theme picked — does not re-render this editor. Setting rebuilds the map
+ * with this file's entry moved to the end, which is what makes the cap in
+ * the sanitizer drop the choice made longest ago; the default is removed
+ * rather than written, so the file stays a list of choices.
+ */
+export const useMarkdownWidth = (path: string | null) => {
+  const width = useConfigStore((state) =>
+    path
+      ? (state.user.markdownWidths?.[path] ?? DEFAULT_MARKDOWN_WIDTH)
+      : DEFAULT_MARKDOWN_WIDTH
+  );
+  const update = useConfigStore((state) => state.updateUserConfig);
+
+  const setWidth = useCallback(
+    (next: MarkdownWidth) => {
+      if (!path) return;
+      const current = useConfigStore.getState().user.markdownWidths ?? {};
+      const widths = Object.fromEntries(
+        Object.entries(current).filter(([key]) => key !== path)
+      );
+      if (next !== DEFAULT_MARKDOWN_WIDTH) widths[path] = next;
+
+      const entries = Object.entries(widths).slice(-MAX_REMEMBERED_PAGE_WIDTHS);
+      update({
+        markdownWidths:
+          entries.length > 0 ? Object.fromEntries(entries) : undefined,
+      });
+    },
+    [path, update]
+  );
+
+  return { width, setWidth };
 };
 
 /** Whatever the last write said, for a dialog to show. */

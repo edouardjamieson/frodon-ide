@@ -141,10 +141,13 @@ handler, so git's own stderr comes back as a value.
 2. The branch button shows the current branch and how many files are staged
    and how many are dirty, each in a small square in its git color.
 3. Pull and Push are labelled buttons, each carrying its count — commits
-   behind, commits ahead — in the same kind of square. Every count stops at
-   9+.
-4. The branch menu lists local branches, read when the menu opens.
-5. Pull, push and fetch each refresh the snapshot on the way out.
+   behind, commits ahead — in the same kind of square.
+4. Every count is exact. A square widens into a pill for a second digit
+   rather than capping at 9+, because 10 commits to push and 200 call for
+   different things, and hovering one says what it counts — `3 files staged`,
+   `12 commits to pull`.
+5. The branch menu lists local branches, read when the menu opens.
+6. Pull, push and fetch each refresh the snapshot on the way out.
 
 ### Staging and committing
 

@@ -14,7 +14,7 @@ import {
 } from '~/components/ui';
 import { useGit, useGitStore, useIsRepo } from '~/lib/git';
 import BranchMenu from './git-branch.component';
-import Indicator from './git-indicator.component';
+import Indicator, { plural } from './git-indicator.component';
 
 /**
  * The git cluster in the header: the branch, then pull and push, joined into
@@ -50,6 +50,7 @@ export default function GitControls() {
           icon={ArrowDownToLine}
           label={'Pull'}
           count={behind}
+          countTitle={plural(behind, 'commit', 'to pull')}
           busy={operation === 'pull'}
           disabled={busy}
           onClick={() => void pull()}
@@ -59,6 +60,7 @@ export default function GitControls() {
           icon={ArrowUpToLine}
           label={'Push'}
           count={ahead}
+          countTitle={plural(ahead, 'commit', 'to push')}
           busy={operation === 'push'}
           disabled={busy}
           onClick={() => void push()}
@@ -73,6 +75,8 @@ interface GitActionProps {
   label: string;
   /** Commits this button would move. Drawn as a badge, hidden at zero. */
   count: number;
+  /** What the badge counts, on hover. */
+  countTitle: string;
   busy: boolean;
   disabled: boolean;
   onClick: () => void;
@@ -82,6 +86,7 @@ function GitAction({
   icon: Icon,
   label,
   count,
+  countTitle,
   busy,
   disabled,
   onClick,
@@ -102,7 +107,7 @@ function GitAction({
       )}
 
       <span className="text-xs font-semibold">{label}</span>
-      {count > 0 && !busy && <Indicator count={count} />}
+      {count > 0 && !busy && <Indicator count={count} title={countTitle} />}
     </Button>
   );
 }

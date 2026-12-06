@@ -22,7 +22,7 @@ import {
   TooltipTrigger,
 } from '~/components/ui';
 import { useBranchLabel, useGit, useGitStore, useIsWorktree } from '~/lib/git';
-import Indicator from './git-indicator.component';
+import Indicator, { plural } from './git-indicator.component';
 
 /**
  * The branch, and the three things worth doing to it from a title bar:
@@ -272,6 +272,7 @@ const StagedChangesIndicator = ({ changeSet, busy }: IndicatorProps) => {
   return (
     <Indicator
       count={changeSet.staged}
+      title={plural(changeSet.staged, 'file', 'staged')}
       className="border-git-staged bg-git-staged/40 text-git-staged"
     />
   );
@@ -282,6 +283,7 @@ const DirtyChangesIndicator = ({ changeSet, busy }: IndicatorProps) => {
   return (
     <Indicator
       count={changeSet.dirty}
+      title={plural(changeSet.dirty, 'file', 'changed, not staged')}
       className="border-git-changed bg-git-changed/40 text-git-changed"
     />
   );

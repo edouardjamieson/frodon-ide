@@ -82,6 +82,15 @@ export interface BrowserTab {
    * component that renders once per tab.
    */
   favicon: string | null;
+  /**
+   * Whether the page's DevTools are docked under it.
+   *
+   * Kept here rather than asked of the guest: with its DevTools drawn into a
+   * view of main's, a guest's `isDevToolsOpened()` answers false while they
+   * are open in front of you. Presentation, so it is not restored — a
+   * reopened project brings its pages back, not their inspectors.
+   */
+  devtools: boolean;
 }
 
 /** The fields the guest reports. Everything a page is allowed to tell us. */
@@ -144,6 +153,8 @@ export interface BrowserStore {
   setDraft: (id: string, draft: string | null) => void;
   /** Pins a tab to a device size, or hands it back to the tile with null. */
   setViewport: (id: string, viewport: Viewport | null) => void;
+  /** Docks the page's DevTools under it, or puts them away. */
+  setDevtools: (id: string, open: boolean) => void;
 
   /**
    * Guest facts, in one write.
@@ -190,9 +201,11 @@ export interface WebviewElement extends HTMLElement {
   goForward(): void;
   canGoBack(): boolean;
   canGoForward(): boolean;
-  openDevTools(): void;
-  closeDevTools(): void;
-  isDevToolsOpened(): boolean;
+  /**
+   * The guest's `WebContents` id, which is how main is told which page's
+   * DevTools to dock. Throws until the guest has attached.
+   */
+  getWebContentsId(): number;
 }
 
 /** `page-title-updated`. */

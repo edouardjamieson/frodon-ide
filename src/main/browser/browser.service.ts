@@ -88,7 +88,7 @@ export function hardenWebviews(window: BrowserWindow): void {
  * learning which tile holds which `WebContents`, which is a lot of coupling
  * for a link that is going to a different site anyway.
  */
-function routePopups(guest: WebContents): void {
+export function routePopups(guest: WebContents): void {
   guest.setWindowOpenHandler(({ url }) => {
     if (isAllowedBrowserUrl(url) && !url.startsWith('file:')) {
       void shell.openExternal(url);

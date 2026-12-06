@@ -20,7 +20,7 @@
  * differently shaped box — which is exactly what a real device would be.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BROWSER_PARTITION } from '@shared/browser.def';
+import { BROWSER_PARTITION, type DevtoolsBounds } from '@shared/browser.def';
 import {
   BLANK_URL,
   fitScale,
@@ -258,15 +258,121 @@ export function useWebview({ tabId, onFocus }: UseWebviewOptions) {
   const forward = useCallback(() => viewRef.current?.goForward(), []);
 
   /** The guest's own DevTools — the reason to preview in here at all. */
+  const setDevtools = useBrowserStore((state) => state.setDevtools);
   const toggleDevTools = useCallback(() => {
-    const view = viewRef.current;
-    if (!view) return;
-    if (view.isDevToolsOpened()) view.closeDevTools();
-    else view.openDevTools();
-  }, []);
+    const open = useBrowserStore.getState().tabs[tabId]?.devtools ?? false;
+    setDevtools(tabId, !open);
+  }, [setDevtools, tabId]);
 
-  return { hostRef, navigate, reload, stop, back, forward, toggleDevTools };
+  const devtoolsOpen = useBrowserStore(
+    (state) => state.tabs[tabId]?.devtools ?? false
+  );
+  const devtoolsRef = useRef<HTMLDivElement>(null);
+
+  /**
+   * The DevTools, docked in the pane under the page.
+   *
+   * The pane is an empty div. What fills it is a native view main lays over
+   * the window — a second `<webview>` loads the DevTools but never connects
+   * them, see `main/browser/devtools.service.ts` — so this effect's whole job
+   * is telling main where that div is, every frame it moves, and when it
+   * cannot be seen.
+   *
+   * A frame loop rather than a `ResizeObserver`: a tile moves without
+   * resizing when its neighbour's splitter is dragged, and an observer only
+   * hears about size. Main is told only when the answer changed, so a
+   * still pane costs one measurement a frame and no IPC.
+   */
+  useEffect(() => {
+    if (!devtoolsOpen) return;
+    const view = viewRef.current;
+    const pane = devtoolsRef.current;
+    if (!view || !pane) return;
+
+    let guestId: number;
+    try {
+      guestId = view.getWebContentsId();
+    } catch {
+      // Not attached yet. The button is disabled on a blank tab, so this is
+      // the one frame between a tab mounting and its guest existing.
+      return;
+    }
+
+    const browser = window.frodon.browser;
+    // Not awaited: main handles these in the order they were sent, so the
+    // first placement lands after the open, and a placement for a guest
+    // main refused is a no-op there.
+    void browser.openDevtools(guestId);
+
+    let last: string | null = null;
+    let frame = 0;
+    const follow = () => {
+      const bounds = visibleBounds(pane);
+      const key = bounds
+        ? `${bounds.x},${bounds.y},${bounds.width},${bounds.height}`
+        : 'hidden';
+      if (key !== last) {
+        last = key;
+        void browser.placeDevtools(guestId, bounds);
+      }
+      frame = requestAnimationFrame(follow);
+    };
+    frame = requestAnimationFrame(follow);
+
+    // A click in the DevTools lands on main's view, not on anything in this
+    // document, so the tile would never hear it was chosen.
+    const stopFocus = browser.onDevtoolsFocused((id) => {
+      if (id === guestId) latest.current.onFocus();
+    });
+
+    return () => {
+      cancelAnimationFrame(frame);
+      stopFocus();
+      void browser.closeDevtools(guestId);
+    };
+  }, [devtoolsOpen]);
+
+  return {
+    hostRef,
+    devtoolsRef,
+    navigate,
+    reload,
+    stop,
+    back,
+    forward,
+    toggleDevTools,
+  };
 }
+
+/**
+ * Where the DevTools pane is on screen, or null when it should not be drawn.
+ *
+ * A native view is drawn over every DOM element, so the DevTools would sit on
+ * top of a dialog, the file picker or a menu that opened over their pane.
+ * Hit-testing a grid of points across the pane answers that without knowing
+ * what any of those overlays are: if anything else is the topmost element at
+ * one of them, the pane is covered and the view is hidden until it is not.
+ * It also answers for a tab at the back, whose pane is `visibility: hidden`
+ * and so never the element hit.
+ */
+function visibleBounds(pane: HTMLElement): DevtoolsBounds | null {
+  const rect = pane.getBoundingClientRect();
+  if (rect.width < 1 || rect.height < 1) return null;
+
+  for (const fx of PROBES) {
+    for (const fy of PROBES) {
+      const x = rect.left + 1 + (rect.width - 2) * fx;
+      const y = rect.top + 1 + (rect.height - 2) * fy;
+      const hit = document.elementFromPoint(x, y);
+      if (hit !== pane && !pane.contains(hit)) return null;
+    }
+  }
+
+  return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
+}
+
+/** Where across the pane to hit-test: corners, edges' middles and centre. */
+const PROBES = [0, 0.5, 1];
 
 /**
  * How much of a pinned viewport fits, measured rather than assumed.

@@ -32,8 +32,16 @@ export default function Browser({
   onFocus: () => void;
 }) {
   const tab = useBrowserTab(tabId);
-  const { hostRef, navigate, reload, stop, back, forward, toggleDevTools } =
-    useWebview({ tabId, onFocus });
+  const {
+    hostRef,
+    devtoolsRef,
+    navigate,
+    reload,
+    stop,
+    back,
+    forward,
+    toggleDevTools,
+  } = useWebview({ tabId, onFocus });
   const { stageRef, scale } = useStageFit(tab?.viewport ?? null);
 
   const viewport = tab?.viewport ?? null;
@@ -105,6 +113,17 @@ export default function Browser({
           <BookmarkDrawer tabId={tabId} url={tab.url} onNavigate={navigate} />
         ) : null}
       </div>
+
+      {/* The DevTools' pane. Empty: main lays a native view over it, at the
+          bounds the hook measures here — see `useWebview`. Below the page
+          rather than beside it, because a tile beside code is usually the
+          narrow one, and the DevTools need width more than height. */}
+      {tab?.devtools ? (
+        <div
+          ref={devtoolsRef}
+          className="h-[45%] min-h-24 shrink-0 border-t border-pane-border bg-browser-stage"
+        />
+      ) : null}
     </div>
   );
 }

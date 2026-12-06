@@ -158,3 +158,19 @@ export const FAVICON_MEDIA_TYPES = [
   'image/webp',
   'image/svg+xml',
 ];
+
+/**
+ * Where a page's DevTools are drawn, in the window's CSS pixels.
+ *
+ * The renderer measures the pane it left for them and main lays a native view
+ * over it — see `main/browser/devtools.service.ts` for why the DevTools cannot
+ * be a `<webview>` like the page above them. CSS pixels rather than the
+ * window's points, because the renderer cannot know the zoom main applies;
+ * main converts.
+ */
+export interface DevtoolsBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}

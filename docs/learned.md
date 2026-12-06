@@ -17,6 +17,35 @@ architecture, write the ADR too and link them.
 
 ## The platform
 
+### A `<webview>` cannot host another `<webview>`'s DevTools
+`code` · 2026-12-06 · `main/browser/devtools.service.ts`
+
+Electron's documentation for `setDevToolsWebContents` shows a page's DevTools
+drawn into a second `<webview>`, and on Electron 44 that half works: the
+DevTools front end loads into the second guest, draws its tab strip, and is
+never connected to the page. The Elements panel stays empty and every
+protocol request the front end sends goes unanswered. Measured in a bare
+Electron app, so it is not this app's lockdown — the same result with no
+sandbox, no context isolation and the default partition, with the call made
+at attach time or a second later. The identical call into a
+`WebContentsView` or a `BrowserWindow` connects at once. Three smaller
+findings from the same measurement, each of which would have cost a round
+of guessing:
+
+- **A `<webview>` with no `src` never attaches.** No guest is created and
+  `did-attach-webview` never fires, so "a guest that has done no
+  navigation", as the docs ask for, cannot be had from a tag.
+  `about:blank` is accepted in practice.
+- **`isDevToolsOpened()` answers false** while DevTools opened this way are
+  on screen, and `devToolsWebContents` is null, and the guest emits no
+  `devtools-opened`. Whether they are open is state to keep yourself.
+- **Reopening needs no reuse.** After `closeDevTools`, the same guest can
+  be pointed at a fresh view and opened again, so a view per opening is
+  fine and nothing has to be kept alive between them.
+
+So the DevTools are a native view main lays over the window, which brings
+the usual cost of one: it is drawn above every DOM element. See ADR-0054.
+
 ### A terminal that dies in a window you left looks like the window went idle
 `product` · 2026-12-06 · `main/terminal/terminal.service.ts`
 

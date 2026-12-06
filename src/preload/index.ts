@@ -216,6 +216,19 @@ const api: FrodonApi = {
   },
   browser: {
     favicon: (url: string) => ipcRenderer.invoke('browser:favicon', { url }),
+    openDevtools: (guestId) =>
+      ipcRenderer.invoke('browser:devtools-open', { guestId }),
+    placeDevtools: (guestId, bounds) =>
+      ipcRenderer.invoke('browser:devtools-place', { guestId, bounds }),
+    closeDevtools: (guestId) =>
+      ipcRenderer.invoke('browser:devtools-close', { guestId }),
+    onDevtoolsFocused: (listener) => {
+      const handler = (_event: unknown, { guestId }: { guestId: number }) =>
+        listener(guestId);
+      ipcRenderer.on('browser:devtools-focused', handler);
+      return () =>
+        ipcRenderer.removeListener('browser:devtools-focused', handler);
+    },
   },
   bookmark: {
     list: () => ipcRenderer.invoke('bookmark:list'),

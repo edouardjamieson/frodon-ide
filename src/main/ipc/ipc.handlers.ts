@@ -67,7 +67,12 @@ import {
   writeBoard,
 } from '@main/board';
 import { listBookmarks, writeBookmarks } from '@main/bookmark';
-import { readFavicon } from '@main/browser';
+import {
+  closeDevtools,
+  openDevtools,
+  placeDevtools,
+  readFavicon,
+} from '@main/browser';
 import {
   createDirectory,
   createFile,
@@ -720,6 +725,21 @@ export function registerIpcHandlers(): void {
   // The renderer cannot fetch an icon itself — `img-src 'self' data:` — and
   // should not: the request belongs on the guest's session, not the IDE's.
   handle('browser:favicon', ({ url }) => readFavicon(url));
+
+  // A page's DevTools, docked in its tile. Each names the guest by its id,
+  // and main only honours one that is a `<webview>` of the asking window —
+  // see `guestOf` in `main/browser/devtools.service.ts`.
+  handle('browser:devtools-open', ({ guestId }, event) =>
+    openDevtools(event.sender, guestId)
+  );
+
+  handle('browser:devtools-place', ({ guestId, bounds }, event) =>
+    placeDevtools(event.sender, guestId, bounds)
+  );
+
+  handle('browser:devtools-close', ({ guestId }, event) =>
+    closeDevtools(event.sender, guestId)
+  );
 
   // `initialRoot` is the one per-window field here, and the reason this
   // handler takes the event: it is how a window opened by `window:open`

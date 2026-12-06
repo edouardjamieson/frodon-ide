@@ -28,13 +28,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '~/components/ui';
+import type { AgentTranscriptStyle } from '@shared/config.def';
 import type { OpenApproval, TranscriptEntry } from '~/lib/agent';
 import { QuestionForm } from './agent-question.component';
 import { AttachmentChip } from './agent-attach.component';
 import { Markdown } from './agent-markdown.component';
 
 /**
- * How wide a message may grow, as a chat draws it: the person's on the
+ * How wide a message may grow when the transcript is drawn as a chat: the person's on the
  * right, the agent's on the left, neither the whole width of the tile.
  *
  * A fraction of the tile so the two sides stay told apart in a narrow one,
@@ -57,6 +58,7 @@ const AGENT_WIDTH = 'max-w-[min(92%,52rem)]';
  */
 export function TranscriptRow({
   entry,
+  style,
   task,
   approval,
   onRespond,
@@ -64,6 +66,8 @@ export function TranscriptRow({
   onRewind,
 }: {
   entry: TranscriptEntry;
+  /** Bubbles on either side, or blocks the width of the tile. */
+  style: AgentTranscriptStyle;
   /** What this action set running, if it started anything. */
   task: AgentTask | null;
   /** The open question about this action, if there is one. */
@@ -76,19 +80,35 @@ export function TranscriptRow({
    */
   onRewind?: (restore: AgentRewind) => void;
 }) {
+  const chat = style === 'chat';
+
   switch (entry.kind) {
     case 'user':
       return (
         <div
           className={cn(
             'group/message flex flex-col items-end gap-1.5 self-end',
-            OWN_WIDTH
+            chat ? OWN_WIDTH : 'ml-8'
           )}
         >
           {entry.text ? (
             <div className="flex min-w-0 items-start gap-1.5">
               {onRewind ? <RewindMenu onRewind={onRewind} /> : null}
-              <div className="min-w-0 rounded-2xl rounded-br-md bg-button-accent px-3.5 py-2 break-words whitespace-pre-wrap text-button-accent-fg select-text">
+              <div
+                className={cn(
+                  'min-w-0 break-words whitespace-pre-wrap text-fg select-text',
+                  // Ringed in the project's color rather than filled with
+                  // it. A fill was the louder way to say whose message it
+                  // is, but the accent is generated from a hue and not
+                  // chosen for text, so on a light hue or a dark theme the
+                  // words on it were the hardest thing in the tile to read.
+                  // The ring keeps the color and leaves the text on the
+                  // editor's own background, where every theme reads.
+                  chat
+                    ? 'rounded-2xl rounded-br-md border border-project px-3.5 py-2'
+                    : 'rounded-lg bg-tab-active px-3 py-2'
+                )}
+              >
                 {entry.text}
               </div>
             </div>
@@ -107,6 +127,7 @@ export function TranscriptRow({
         </div>
       );
     case 'assistant':
+      if (!chat) return <Markdown text={entry.text} onOpenFile={onOpenFile} />;
       return (
         <div
           className={cn(
@@ -119,12 +140,15 @@ export function TranscriptRow({
       );
     case 'notice':
       // Said about the conversation rather than by either side of it, so
-      // in the middle, the way a chat app marks the time or a member leaving.
+      // in a chat in the middle, the way a chat app marks the time or a
+      // member leaving.
       return (
         <div
           className={cn(
-            'self-center text-center text-[12px] select-text',
-            AGENT_WIDTH,
+            'select-text',
+            chat
+              ? cn('self-center text-center text-[12px]', AGENT_WIDTH)
+              : 'text-[13px]',
             entry.tone === 'danger' ? 'text-fg-danger' : 'text-fg-subtle'
           )}
         >
@@ -133,7 +157,7 @@ export function TranscriptRow({
       );
     case 'action':
       return (
-        <div className={cn('w-full min-w-0 self-start', AGENT_WIDTH)}>
+        <div className={cn('w-full min-w-0 self-start', chat && AGENT_WIDTH)}>
           <ActionCard
             action={entry.action}
             result={entry.result}

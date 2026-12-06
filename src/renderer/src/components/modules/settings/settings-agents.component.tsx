@@ -7,9 +7,11 @@ import {
   type AgentKind,
 } from '@shared/agent.def';
 import {
+  DEFAULT_AGENT_TRANSCRIPT,
   isValidAgentPath,
   MAX_AGENT_PATH_LENGTH,
   type AgentSettings,
+  type AgentTranscriptStyle,
 } from '@shared/config.def';
 import { ChevronRight } from 'lucide-react';
 import {
@@ -60,6 +62,7 @@ export default function SettingsAgents() {
     <div className="flex flex-col gap-7">
       <FieldGroup title="Conversations">
         <EnterSends />
+        <TranscriptStyle />
       </FieldGroup>
       {(Object.keys(AGENT_LABELS) as AgentKind[]).map((kind) => (
         <AgentGroup key={kind} kind={kind} />
@@ -99,6 +102,83 @@ function EnterSends() {
         }
       />
     </div>
+  );
+}
+
+const TRANSCRIPT_OPTIONS: { value: AgentTranscriptStyle; label: string }[] = [
+  { value: 'chat', label: 'Chat' },
+  { value: 'document', label: 'Document' },
+];
+
+/**
+ * Chat bubbles or full-width blocks, each drawn as the transcript it gives:
+ * two short bars on opposite sides, or two that run the width. Drawn rather
+ * than only named for the reason the git layouts are — the words alone do
+ * not say what changes on screen.
+ */
+function TranscriptStyle() {
+  const { config, update } = useUserConfig();
+  const value = config.agentTranscript ?? DEFAULT_AGENT_TRANSCRIPT;
+
+  return (
+    <Field
+      label="Transcript"
+      hint="Chat puts your messages and the agent's in bubbles on either side. Document runs each one the width of the tile, which leaves more room for code in a narrow one."
+    >
+      <div role="radiogroup" className="flex items-start gap-3">
+        {TRANSCRIPT_OPTIONS.map((option) => {
+          const selected = value === option.value;
+          const chat = option.value === 'chat';
+
+          return (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              // The default is the absent value, so choosing it removes the
+              // key rather than writing it.
+              onClick={() =>
+                update({
+                  agentTranscript:
+                    option.value === DEFAULT_AGENT_TRANSCRIPT
+                      ? undefined
+                      : option.value,
+                })
+              }
+              className="group/transcript flex cursor-pointer flex-col items-center gap-1.5"
+            >
+              <div
+                aria-hidden
+                className="flex h-12 w-16 flex-col justify-center gap-[5px] rounded-md border border-pane-border p-1.5"
+              >
+                {[0, 1].map((row) => (
+                  <div
+                    key={row}
+                    className={cn(
+                      'h-3 rounded-[3px] transition-colors',
+                      chat ? 'w-3/5' : 'w-full',
+                      chat && row === 0 && 'self-end',
+                      selected
+                        ? 'bg-project'
+                        : 'bg-fg-subtle/25 group-hover/transcript:bg-project/40'
+                    )}
+                  />
+                ))}
+              </div>
+              <span
+                className={cn(
+                  'text-[11px]',
+                  selected ? 'text-fg' : 'text-fg-muted'
+                )}
+              >
+                {option.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </Field>
   );
 }
 

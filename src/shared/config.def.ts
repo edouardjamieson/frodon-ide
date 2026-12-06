@@ -264,6 +264,14 @@ export interface UserConfig {
    * be a key nobody could trust.
    */
   agentEnterSends?: boolean;
+  /**
+   * Chat bubbles or full-width blocks. Absent: `DEFAULT_AGENT_TRANSCRIPT`.
+   *
+   * A user setting for the reason the git layouts are: which reads better
+   * depends on how wide your agent tile tends to be, which is a fact about
+   * your screen and not about the project.
+   */
+  agentTranscript?: AgentTranscriptStyle;
 }
 
 /** One agent's settings. Every field optional; absent means derived. */
@@ -300,6 +308,23 @@ export type PaneLayout = (typeof PANE_LAYOUTS)[number];
  * setting exists for the people whose git window is not.
  */
 export const DEFAULT_PANE_LAYOUT: PaneLayout = 'vertical';
+
+/**
+ * How an agent's transcript is drawn: as a chat, each side's messages in
+ * bubbles on its own side of the tile, or as a document, each message a
+ * block the width of the tile.
+ */
+export const AGENT_TRANSCRIPT_STYLES = ['chat', 'document'] as const;
+
+export type AgentTranscriptStyle = (typeof AGENT_TRANSCRIPT_STYLES)[number];
+
+/**
+ * What an absent style means: the chat. Telling a reply from the question
+ * that prompted it at a glance is worth more to most people than the width
+ * the bubbles give up; the document is kept for the ones who read long
+ * replies in a narrow tile.
+ */
+export const DEFAULT_AGENT_TRANSCRIPT: AgentTranscriptStyle = 'chat';
 
 /**
  * How wide a markdown page may run: a reading measure, a wider column for
@@ -443,6 +468,15 @@ export function isValidPaneLayout(value: unknown): value is PaneLayout {
   return (
     typeof value === 'string' &&
     (PANE_LAYOUTS as readonly string[]).includes(value)
+  );
+}
+
+export function isValidAgentTranscript(
+  value: unknown
+): value is AgentTranscriptStyle {
+  return (
+    typeof value === 'string' &&
+    (AGENT_TRANSCRIPT_STYLES as readonly string[]).includes(value)
   );
 }
 
@@ -642,6 +676,9 @@ export function sanitizeUserConfig(value: unknown): UserConfig {
 
   if (typeof raw.agentEnterSends === 'boolean')
     config.agentEnterSends = raw.agentEnterSends;
+
+  if (isValidAgentTranscript(raw.agentTranscript))
+    config.agentTranscript = raw.agentTranscript;
 
   return config;
 }

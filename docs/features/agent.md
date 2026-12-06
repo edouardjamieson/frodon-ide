@@ -508,10 +508,17 @@ in" — arrives whole and is shown whole.
 ### Drawn as a chat
 
 The transcript reads like a messaging app: what the person sent is a bubble
-on the right in the project's accent, what the agent wrote is a bubble on
-the left, and neither runs the width of the tile. Until this both sides were
-full-width blocks — a reply and the question that prompted it looked alike
-at a glance, and in a wide tile a reply's lines ran too long to read.
+on the right ringed in the project's color, what the agent wrote is a bubble
+on the left, and neither runs the width of the tile. Until this both sides
+were full-width blocks — a reply and the question that prompted it looked
+alike at a glance, and in a wide tile a reply's lines ran too long to read.
+
+The person's bubble is ringed, not filled. It was filled with the accent at
+first, and that was the louder way to say whose message it is, but the
+accent is generated from the project's hue and not chosen to carry text: on
+a light hue, or in a dark theme, the words on it were the hardest thing in
+the tile to read. A ring keeps the color and leaves the text on the editor's
+own background, which every theme is built to be read on.
 
 Each side is capped twice, in `agent-entry.component.tsx`: a fraction of the
 tile, so the two stay apart in a narrow one, and a fixed width, so a wide
@@ -520,6 +527,31 @@ one does not stretch a reply. The agent's side is the wider — 92% up to
 tables, which wrap badly. Its action cards take the same width and sit on
 its side, so a turn's replies and calls line up in one column. A notice,
 which is about the conversation rather than said in it, is centered.
+
+**Transcript** in Settings → Agents puts the full-width blocks back
+(`agentTranscript: "document"`). It is kept because the bubbles cost width,
+and in a narrow tile a reply full of code reads better with every column it
+can get. A user setting, not a project one: which reads better depends on
+how wide your agent tile tends to be, a fact about your screen. `TranscriptRow`
+takes the style as a prop, read once by the tile, rather than each row
+subscribing to the config for itself.
+
+### A taller message box
+
+The top edge of the bottom section — the border between the transcript and
+the composer — drags. Up makes the message box taller, down shorter, and a
+double-click gives it back to its text. Only the text box changes: the
+chips, the menus and the row of buttons keep their size, so the drag reads
+as more room to write and not as a second pane being resized. The height
+comes out of the transcript, which always keeps at least 120px so the reply
+being answered stays on screen.
+
+Until the box is dragged it grows with its text, up to eight lines. A dragged
+height outranks that. It is one height for every conversation, held in
+`agent-composer.store.ts`, because conversations are tabs of one tile and a
+box that jumped size as the tabs were switched would read as the layout
+breaking. It does not survive a restart: a box left tall for one long
+message should not stay tall for the next week.
 
 ### The agent can see the editor, and point at it
 
@@ -703,8 +735,9 @@ arrives.
    at the top of Settings → Agents, swaps the two for every agent at once —
    the composer is the same tile whichever agent is behind it, so it is one
    user setting (`agentEnterSends`) beside `agents`, not a field in each.
-2. The message appears as a bubble on the right. The reply streams into a
-   bubble on the left. Tool calls appear as cards on the agent's side: a
+2. The message appears as a bubble on the right, or as a block across the
+   tile if Settings → Agents → Transcript says document. The reply streams
+   into a bubble on the left. Tool calls appear as cards on the agent's side: a
    diff for a change, the command line for a command, a one-line receipt
    for a read or a search.
 3. A card's file is a link: clicking it opens the file through `openFile`.

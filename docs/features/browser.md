@@ -18,7 +18,8 @@ about what a guest page is *not* allowed to be.
 | Path | What it holds |
 | --- | --- |
 | `main/browser/browser.service.ts` | `hardenWebviews` — the lockdown, and it is all refusal |
-| `main/browser/favicon.service.ts` | `readFavicon` — the one thing here that is not refusal |
+| `main/browser/favicon.service.ts` | `readFavicon` — fetching a page's icon on the guest's session |
+| `main/browser/shortcut.service.ts` | `forwardShortcuts` — the IDE's chords, caught on their way into a page |
 | `shared/browser.def.ts` | the partition, the scheme list, `isAllowedBrowserUrl` |
 | `renderer/src/lib/browser/browser.def.ts` | tabs, viewports, and the slice of the tag this module touches |
 | `renderer/src/lib/browser/browser.store.ts` | tab state, and the seeds a restored layout left |
@@ -42,6 +43,38 @@ channels exist anyway, and all three are about **reach** rather than drawing:
 Anything that seems to need a fourth, for the tab in front of you, is asking
 the renderer to do main's vetting or main to do the renderer's drawing. See
 [bookmarks.md](bookmarks.md), ADR-0028 and ADR-0029.
+
+One event runs the other way, and it is about reach too: `keybinding:command`
+carries a shortcut pressed inside a page back to the window — see below.
+
+### The IDE's shortcuts work while a page has the focus
+
+A key pressed while a page has the focus is delivered to the guest — another
+`WebContents`, in another process — and only to the guest. The renderer's
+keybinding registry listens on its own `window` in the capture phase, which
+beats xterm and CodeMirror, but the embedder's document never sees a
+`keydown` meant for a guest at all. Before this, `mod+w`, `mod+p` and every
+other chord did nothing once you had clicked into a page.
+
+`forwardShortcuts` listens to `before-input-event` on every guest, in main —
+the one place the key can be seen before the page gets it. It matches the key
+against the keybinding table, which lives in `shared/keybinding.def.ts` for
+exactly this reason, and for a chord that is one of ours it calls
+`preventDefault` and sends the **command**, not the key, to the window
+holding the page. The window runs it through the same `useCommands` table its
+own listener uses.
+
+- **The decision has to be made on the spot.** `before-input-event` is
+  synchronous — there is no asking the renderer whether a key is wanted
+  before the page gets it. That is why main holds the table, rather than the
+  renderer forwarding every key and deciding afterwards.
+- **Only claimed chords are swallowed.** A page keeps every shortcut the IDE
+  has not bound, the same rule the registry follows for the editor. The cost
+  is the other side of it: a page that binds `mod+p` or `mod+s` itself loses
+  it, because the IDE's meaning wins.
+- **The guest gets nothing new.** The listener is main's, on a `WebContents`
+  main already owns, and the message goes to the host window, never into the
+  page. The lockdown above is untouched.
 
 ### A favicon is fetched by main, on the guest's session
 
@@ -185,6 +218,9 @@ dropped at attach is a tab whose guest failed to load.
 
 - **Every capability a guest has is set by main.** If a security property is
   only written on the element, it is not set.
+- **A key pressed in a page is matched in main, against the shared table.**
+  A chord added to `DEFAULT_KEYBINDINGS` works over a page with no further
+  change; a key handled anywhere else does not.
 - **A channel here is for reach, not for drawing.** The disk and the network
   are the two things the renderer cannot get to; everything about a live tab
   it can. A proposed channel that is neither is asking the renderer to do

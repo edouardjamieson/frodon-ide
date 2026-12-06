@@ -17,7 +17,8 @@
  * 2. The `src` is checked against the shared scheme list, and an attach with
  *    anything else on it is cancelled outright.
  * 3. `did-attach-webview` hands over the guest's `WebContents`, which is where
- *    popups are dealt with — see below.
+ *    popups are dealt with — see below — and where the IDE's shortcuts are
+ *    caught before the page can take them (`shortcut.service.ts`).
  *
  * Why this cannot be left to the renderer: the attributes on the element are
  * written by renderer code, and renderer code is the thing being defended
@@ -27,6 +28,7 @@
 import { shell, type BrowserWindow, type WebContents } from 'electron';
 import { BROWSER_PARTITION, isAllowedBrowserUrl } from '@shared/browser.def';
 import { createLogger } from '@main/logger';
+import { forwardShortcuts } from './shortcut.service';
 
 const log = createLogger('browser');
 
@@ -69,6 +71,9 @@ export function hardenWebviews(window: BrowserWindow): void {
 
   window.webContents.on('did-attach-webview', (_event, guest) => {
     routePopups(guest);
+    // The one thing here that is not refusal: a key pressed in the page is
+    // the guest's, so the IDE's own chords have to be caught on the way in.
+    forwardShortcuts(guest, window.webContents);
   });
 }
 

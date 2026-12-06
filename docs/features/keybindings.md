@@ -13,9 +13,10 @@ config file will hand over, and named in the shape a command palette will read.
 
 | Path | What it holds |
 | --- | --- |
-| `lib/keybinding/keybinding.constant.ts` | `DEFAULT_KEYBINDINGS`, `COMMAND_LABELS` |
-| `lib/keybinding/keybinding.def.ts` | `CommandId`, `Chord`, `Keybinding` |
-| `lib/keybinding/keybinding.service.ts` | `chordOfEvent`, `commandFor` — parsed once at load |
+| `shared/keybinding.def.ts` | `DEFAULT_KEYBINDINGS`, `CommandId`, `Chord`, `commandFor` — the table and its matching, parsed once at load, in both processes |
+| `lib/keybinding/keybinding.constant.ts` | `COMMAND_LABELS`, and the table re-exported |
+| `lib/keybinding/keybinding.service.ts` | `chordOfEvent` — a DOM event as a chord |
+| `main/browser/shortcut.service.ts` | `forwardShortcuts` — the same chords, pressed in a web page |
 | `lib/keybinding/keybinding.hook.ts` | `useCommands`, and the one listener |
 | `main/app/menu.service.ts` | the menu, built by hand so it does not take a chord |
 
@@ -89,9 +90,23 @@ splits the workbench; `app.newWindow` opens a second copy of the whole app
 window. The prefixes carry that distinction because the word does not — see
 [ADR-0032](../decisions.md).
 
-Nothing is listened for in main. A global shortcut registered there fires while
+No global shortcut is registered in main. One registered there fires while
 the app is in the background, which is right for a media key and wrong for
 "close tab".
+
+### A web page is the one place the listener cannot hear
+
+A `<webview>` is a separate `WebContents`, and a key pressed in it is
+delivered to the guest alone — the embedder's document gets no `keydown`,
+capture phase or not. So main listens to `before-input-event` on every guest
+(`main/browser/shortcut.service.ts`), matches the key against the same table,
+swallows a chord that is ours and sends the window `keybinding:command` with
+the command it names. The window runs it from `useCommands` like any other.
+
+That is why the table lives in `shared/` rather than here: the event is
+synchronous, so main has to decide on the spot whether the page gets the key,
+and it can only do that holding the table itself. A chord is still written
+down once. See [browser.md](browser.md) and ADR-0053.
 
 ## The current table
 
@@ -126,9 +141,12 @@ looking at has nothing else it could mean.
 - **Never attach a `keydown` listener in a component.** The registry listens
   once, on `window`, in the capture phase. A component listener is behind both
   xterm and CodeMirror.
-- **A chord is written once**, as a string, in `DEFAULT_KEYBINDINGS`.
+- **A chord is written once**, as a string, in `DEFAULT_KEYBINDINGS` — in
+  `shared/keybinding.def.ts`, because main reads it too.
 - **`event.repeat` is dropped.** Nothing here is bound to a key worth
   repeating.
+- **A chord in the table works over a web page for free;** one handled
+  anywhere else does not. Main matches page keys against the same table.
 - **Check the menu before claiming a chord.** If Electron's roles own it, the
   page will never see it.
 - **Board tool shortcuts are the one local exception**, scoped to a focused

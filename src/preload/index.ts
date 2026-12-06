@@ -25,6 +25,7 @@ import type { Bookmark, BookmarkScope } from '@shared/bookmark.def';
 import type { File, FileChange } from '@shared/fs.def';
 import type { GitStatus } from '@shared/git.def';
 import type { FrodonApi } from '@shared/ipc.def';
+import type { CommandId } from '@shared/keybinding.def';
 import type { TerminalData, TerminalExit } from '@shared/terminal.def';
 import type { UpdateState } from '@shared/update.def';
 
@@ -239,6 +240,14 @@ const api: FrodonApi = {
       const handler = (_event: unknown, state: UpdateState) => listener(state);
       ipcRenderer.on('update:changed', handler);
       return () => ipcRenderer.removeListener('update:changed', handler);
+    },
+  },
+  keybinding: {
+    onCommand: (listener) => {
+      const handler = (_event: unknown, { command }: { command: CommandId }) =>
+        listener(command);
+      ipcRenderer.on('keybinding:command', handler);
+      return () => ipcRenderer.removeListener('keybinding:command', handler);
     },
   },
 };

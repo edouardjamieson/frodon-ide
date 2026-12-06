@@ -4,6 +4,7 @@ export * from './bookmark.def';
 export * from './browser.def';
 export * from './fs.def';
 export * from './git.def';
+export * from './keybinding.def';
 export * from './layout.def';
 export * from './project.def';
 export * from './search.def';

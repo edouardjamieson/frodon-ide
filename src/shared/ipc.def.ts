@@ -72,6 +72,7 @@ import type {
 import type { TerminalData, TerminalExit, TerminalInfo } from './terminal.def';
 import type { UpdateState } from './update.def';
 import type { FeedbackReport } from './feedback.def';
+import type { CommandId } from './keybinding.def';
 import type {
   Worktree,
   WorktreeCreateRequest,
@@ -753,6 +754,18 @@ export interface IpcEvents {
    * every window, and only when the state actually changed.
    */
   'update:changed': UpdateState;
+
+  /**
+   * A chord from the keybinding table was pressed while a web page had the
+   * focus, and main kept it from the page. Sent only to the window holding
+   * that page, which runs the command as if its own registry had heard the
+   * key — see `forwardShortcuts` in `main/browser/`.
+   *
+   * A command and not a key: main has already matched it against the shared
+   * table to decide whether to swallow it, and matching it a second time on
+   * this side could only disagree.
+   */
+  'keybinding:command': { command: CommandId };
 }
 
 /**
@@ -1014,5 +1027,12 @@ export interface FrodonApi {
     install: () => Promise<Res<'update:install'>>;
     /** Subscribes to updater changes. Returns an unsubscribe function. */
     onChanged: (listener: (state: UpdateState) => void) => () => void;
+  };
+  keybinding: {
+    /**
+     * Subscribes to chords main caught on their way into a web page. Returns
+     * an unsubscribe function.
+     */
+    onCommand: (listener: (command: CommandId) => void) => () => void;
   };
 }

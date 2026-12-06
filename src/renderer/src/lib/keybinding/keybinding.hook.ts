@@ -170,10 +170,12 @@ export function useCommands(): Record<CommandId, () => void> {
  * own. Capture means the registry decides first and the page sees the key only
  * when nothing claimed it.
  *
- * Nothing is listened for in main. A global shortcut registered there fires
- * even when the app is in the background, which is right for a media key and
- * wrong for "close tab". The one chord main *had* to give up is Cmd+W, and it
- * gave it up by not putting it in the menu — see `main/app/menu.service.ts`.
+ * No global shortcut is registered in main. One registered there fires even
+ * when the app is in the background, which is right for a media key and wrong
+ * for "close tab". The one chord main *had* to give up is Cmd+W, and it gave
+ * it up by not putting it in the menu — see `main/app/menu.service.ts`. Main
+ * does watch the keys going into a web page, which this listener cannot hear,
+ * and hands the ones in the table back here — see `main/browser/`.
  */
 export const useKeybindingEffect = (): void => {
   const commands = useCommands();
@@ -210,4 +212,18 @@ export const useKeybindingEffect = (): void => {
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [mac]);
+
+  // The same commands, for a chord pressed while a web page had the focus.
+  // That key went to the guest — another process — and never reached the
+  // listener above; main caught it in `before-input-event` and says which
+  // command it was. Looked up before running, since an event is a payload
+  // like any other.
+  useEffect(
+    () =>
+      window.frodon.keybinding.onCommand((command) => {
+        const run = commandsRef.current[command];
+        if (typeof run === 'function') run();
+      }),
+    []
+  );
 };

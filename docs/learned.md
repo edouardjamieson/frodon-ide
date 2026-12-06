@@ -44,7 +44,7 @@ of guessing:
   fine and nothing has to be kept alive between them.
 
 So the DevTools are a native view main lays over the window, which brings
-the usual cost of one: it is drawn above every DOM element. See ADR-0054.
+the usual cost of one: it is drawn above every DOM element. See ADR-0056.
 
 ### A terminal that dies in a window you left looks like the window went idle
 `product` · 2026-12-06 · `main/terminal/terminal.service.ts`

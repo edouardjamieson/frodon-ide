@@ -59,7 +59,7 @@ The DevTools button splits the tile: the page above, its DevTools below at
 DevTools are drawn with `setDevToolsWebContents` into a view main owns — and
 it is a `WebContentsView` laid over the window, not a second `<webview>`,
 because a `<webview>` loads the DevTools front end and never connects it to
-the page (learned.md, ADR-0054).
+the page (learned.md, ADR-0056).
 
 That makes the pane under the page an empty div. The renderer measures it
 every frame and tells main where it is (`browser:devtools-place`), only when

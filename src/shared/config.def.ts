@@ -201,6 +201,26 @@ export interface UserConfig {
    */
   wordWrap?: boolean;
   /**
+   * How wide each markdown page runs, by the file's absolute path. Absent, or
+   * a file absent from it: `DEFAULT_MARKDOWN_WIDTH`.
+   *
+   * Per file, because the width a page wants is a fact about that page — a
+   * changelog of short lines reads best in the measure, a doc made of wide
+   * tables wants the whole tile — and a single switch would mean flipping it
+   * back every time the other kind of file came up. A *user* field rather
+   * than a project one, because it is how you like to read the file, not
+   * something a pull request should carry; and in this file rather than one
+   * of its own, because it is a choice like the others and the config's
+   * debounced save, sanitizer and restore already exist. Main never opens
+   * these paths — they are keys and nothing else.
+   *
+   * Only choices are stored, so picking the default removes the file's key,
+   * and the map is capped at `MAX_REMEMBERED_PAGE_WIDTHS`, oldest choice
+   * dropped first. The cost: a file renamed or moved forgets its width, and
+   * the same file opened through two worktrees is two files.
+   */
+  markdownWidths?: Record<string, MarkdownWidth>;
+  /**
    * The terminal's face. Absent: **whatever the editor uses**, which is the
    * derivation most people want — one font for code wherever it is — and
    * the reason this is a separate field at all is the face with ligatures
@@ -280,6 +300,35 @@ export type PaneLayout = (typeof PANE_LAYOUTS)[number];
  * setting exists for the people whose git window is not.
  */
 export const DEFAULT_PANE_LAYOUT: PaneLayout = 'vertical';
+
+/**
+ * How wide a markdown page may run: a reading measure, a wider column for
+ * tables and code, or the whole tile.
+ *
+ * Names and not pixel counts, because they are written into the config file
+ * and the pixels are the theme's business — `editor.theme.ts` maps each to a
+ * width, and changing that mapping later should not need a migration.
+ */
+export const MARKDOWN_WIDTHS = ['readable', 'wide', 'full'] as const;
+
+export type MarkdownWidth = (typeof MARKDOWN_WIDTHS)[number];
+
+/**
+ * What an absent width means: the reading measure. Prose past eighty-odd
+ * characters a line is hard to follow, and a wide tile is the common case.
+ */
+export const DEFAULT_MARKDOWN_WIDTH: MarkdownWidth = 'readable';
+
+/**
+ * How many files' page widths are remembered. Every choice is a key in the
+ * user config, so the list has to stop somewhere; two hundred is more pages
+ * than anyone widens by hand, and the one dropped is the one chosen longest
+ * ago.
+ */
+export const MAX_REMEMBERED_PAGE_WIDTHS = 200;
+
+/** Longest path kept as a key — `PATH_MAX` on macOS. */
+const MAX_PAGE_WIDTH_PATH_LENGTH = 1024;
 
 /**
  * The icons that exist, as keys rather than paths.
@@ -397,6 +446,13 @@ export function isValidPaneLayout(value: unknown): value is PaneLayout {
   );
 }
 
+export function isValidMarkdownWidth(value: unknown): value is MarkdownWidth {
+  return (
+    typeof value === 'string' &&
+    (MARKDOWN_WIDTHS as readonly string[]).includes(value)
+  );
+}
+
 export function isValidThemeName(value: string): boolean {
   return (
     /^[A-Za-z0-9._-]+$/.test(value) && value.length <= MAX_THEME_NAME_LENGTH
@@ -508,6 +564,33 @@ export function sanitizeProjectConfig(value: unknown): ProjectConfig {
   return config;
 }
 
+/**
+ * The per-file page widths, with anything that is not a path and a width
+ * dropped, the default dropped as a non-choice, and only the newest
+ * `MAX_REMEMBERED_PAGE_WIDTHS` kept — newest being last, since a choice is
+ * re-added at the end of the object when it is made. Undefined when nothing
+ * survives, so an emptied map removes the key.
+ */
+function sanitizeMarkdownWidths(
+  value: unknown
+): Record<string, MarkdownWidth> | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+
+  const entries = Object.entries(value as Record<string, unknown>).filter(
+    (entry): entry is [string, MarkdownWidth] =>
+      entry[0].length > 0 &&
+      entry[0].length <= MAX_PAGE_WIDTH_PATH_LENGTH &&
+      !CONTROL.test(entry[0]) &&
+      isValidMarkdownWidth(entry[1]) &&
+      entry[1] !== DEFAULT_MARKDOWN_WIDTH
+  );
+  if (entries.length === 0) return undefined;
+
+  return Object.fromEntries(entries.slice(-MAX_REMEMBERED_PAGE_WIDTHS));
+}
+
 export function sanitizeUserConfig(value: unknown): UserConfig {
   if (typeof value !== 'object' || value === null) return {};
   const raw = value as Record<string, unknown>;
@@ -530,6 +613,9 @@ export function sanitizeUserConfig(value: unknown): UserConfig {
   if (editorSize !== null) config.editorFontSize = editorSize;
 
   if (typeof raw.wordWrap === 'boolean') config.wordWrap = raw.wordWrap;
+
+  const widths = sanitizeMarkdownWidths(raw.markdownWidths);
+  if (widths) config.markdownWidths = widths;
 
   if (
     typeof raw.terminalFontFamily === 'string' &&

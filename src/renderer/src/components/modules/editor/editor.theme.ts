@@ -130,13 +130,20 @@ function markdownTheme(theme: Theme): Extension {
   return EditorView.theme({
     '&.cm-md-page .cm-scroller': { fontFamily: prose, lineHeight: '1.7' },
     // A measure, not the width of the tile: prose past eighty-odd characters
-    // a line is hard to read, and a wide tile is the common case here.
+    // a line is hard to read, and a wide tile is the common case here. The
+    // measure is a variable the editor component sets from the page-width
+    // setting, so switching it is a style write on one element rather than
+    // a reconfigure of every open document — the fallback is the readable
+    // measure, for a view mounted before the component has said anything.
     '&.cm-md-page .cm-content': {
       fontFamily: prose,
       fontSize: '14px',
-      maxWidth: '760px',
+      maxWidth: 'var(--md-page-width, 760px)',
       margin: '0 auto',
-      padding: '28px 40px 40vh',
+      // The top is deep enough to clear the corner switches — the width on
+      // the left, Source on the right — when the column runs the whole tile
+      // and there is no margin beside it for them to sit in.
+      padding: '40px 40px 40vh',
     },
     // Flush with the column, so a code block's box and a quote's bar line up
     // with the prose around them instead of hanging into the margin.

@@ -18,6 +18,39 @@ their reasoning is the reasoning recorded at the time, not reconstructed.
 
 ---
 
+### ADR-0055 — A markdown page's width is the file's, kept in the user config by path
+
+**When** 2026-12-06 · **Status** active · **Touches** editor, settings
+
+**What.** Each markdown file remembers how wide its page runs — readable,
+wide or full — as `markdownWidths` in `~/.frodon/config.json`, a map from
+absolute path to width. Only choices are stored, the newest two hundred.
+
+**Why.** The width a page wants belongs to the page: a changelog reads best
+in the measure, a doc of wide tables wants the tile. One switch for every
+page was the first shape and was rejected, because it had to be flipped back
+whenever the other kind of file came up. A per-window flag like
+`markdownSource` would not survive a restart or follow the file to another
+pane. A project setting would put one person's reading habits in a pull
+request. A file of its own under `~/.frodon/` (ADR-0023) would have needed a
+channel, a reader and a writer, where the user config already has a
+sanitizer, a debounced save and a restore — and a width is a choice like the
+others there.
+
+**How.** `sanitizeMarkdownWidths` in `shared/config.def.ts` drops anything
+that is not a path and a width, drops the default, and keeps the last
+`MAX_REMEMBERED_PAGE_WIDTHS` entries. `useMarkdownWidth(path)` in
+`lib/config` re-adds a choice at the end of the map so the cap drops the
+oldest. The editor sets `--md-page-width` on its host element from
+`MARKDOWN_PAGE_WIDTHS`, and `editor.theme.ts` reads it as the column's
+`max-width`. Main never opens these paths.
+
+**Cost.** A file renamed or moved forgets its width, and the same file in two
+worktrees is two entries. There is no default width for files never chosen.
+The user config grows by a path per widened file, which is why it is capped.
+
+---
+
 ### ADR-0054 — A renamed conversation's name is written into the agent's own record
 
 **When** 2026-12-06 · **Status** active · **Touches** agent

@@ -1,7 +1,29 @@
 /**
- * The tables behind the markdown page: which syntax nodes are blocks, and what
- * the `/` menu offers.
+ * The tables behind the markdown page: which syntax nodes are blocks, what
+ * the `/` menu offers, and how wide the column runs.
  */
+import type { MarkdownWidth } from '@shared/config.def';
+
+/**
+ * What each page width means on screen, as the `max-width` of the column.
+ *
+ * Readable is the measure the page always had — about eighty characters of
+ * prose at its size. Wide is room for the tables and code blocks that the
+ * measure squeezes into a scroll, while prose is still not a single line
+ * across an ultrawide. Full is the tile, less the page's own padding.
+ */
+export const MARKDOWN_PAGE_WIDTHS: Record<MarkdownWidth, string> = {
+  readable: '760px',
+  wide: '1160px',
+  full: 'none',
+};
+
+/** How each width is named where it is picked. */
+export const MARKDOWN_WIDTH_LABELS: Record<MarkdownWidth, string> = {
+  readable: 'Readable',
+  wide: 'Wide',
+  full: 'Full width',
+};
 
 /**
  * The nodes that are a *block* — the unit that turns back into source when the

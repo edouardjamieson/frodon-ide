@@ -54,6 +54,7 @@ Every field is optional, and that is the model rather than an omission.
 | `editorFontFamily` (user) | a font-family list, put in front of `--font-mono` | `--font-mono` |
 | `editorFontSize` (user) | 9–32 px | 13 |
 | `wordWrap` (user) | `true` | off — switching it off removes the key |
+| `markdownWidths` (user) | absolute path → `wide` or `full`, newest 200 | `readable` for every file — choosing it removes that file's key |
 | `terminalFontFamily` (user) | as the editor's | **the editor's face** |
 | `terminalFontSize` (user) | 9–32 px | **the editor's size** |
 | `gitHistoryLayout` (user) | `horizontal` | `vertical` — choosing it removes the key |
@@ -71,6 +72,12 @@ should split depends on how wide your git window is, and that is a fact about
 your screen. Their values are `react-resizable-panels`' own — `horizontal` is
 side by side — so the stored string goes straight to `orientation` with no
 table in between.
+
+`markdownWidths` has no control in the dialog: it is set per file from the
+picker in a markdown page's corner (see [editor.md](editor.md)). It lives here
+rather than in a file of its own because it is a choice like the rest, and
+the config's sanitizer, debounced save and restore already exist; the paths
+in it are keys, never opened.
 
 Clearing a field in the dialog **removes the key** rather than writing an empty
 string. Writing a derivation into the file would freeze it at the moment

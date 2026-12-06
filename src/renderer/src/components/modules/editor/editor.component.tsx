@@ -8,10 +8,16 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react';
+import { useMarkdownWidth } from '~/lib/config';
 import { isMarkdownPath, isSvgPath, useEditorStore } from '~/lib/editor';
+import { MARKDOWN_WIDTHS, type MarkdownWidth } from '@shared/config.def';
 import { useEditor } from './editor.hook';
 import EditorFind from './editor-find.component';
 import EditorImage from './editor-image.component';
+import {
+  MARKDOWN_PAGE_WIDTHS,
+  MARKDOWN_WIDTH_LABELS,
+} from './editor-markdown.constant';
 import { isImagePath } from './editor-image.service';
 
 interface EditorProps {
@@ -94,11 +100,95 @@ function ViewToggle({
       // A solid chip with a border, not faded text: it sits over code, and a
       // label drawn in the same weight as the text under it disappears into
       // a line that happens to run that far.
-      className="absolute top-2 right-4 z-10 flex cursor-pointer items-center gap-1 rounded-md border border-border bg-button px-2 py-1 text-[11px] font-medium text-button-fg shadow-sm transition-colors hover:bg-button-hover"
+      className="flex cursor-pointer items-center gap-1 rounded-md border border-border bg-button px-2 py-1 text-[11px] font-medium text-button-fg shadow-sm transition-colors hover:bg-button-hover"
     >
       {icon}
       {label}
     </button>
+  );
+}
+
+/**
+ * A corner of the document, where the view's switches sit: the way of
+ * looking at the file on the right, how wide its page runs on the left.
+ */
+function Corner({
+  side,
+  children,
+}: {
+  side: 'left' | 'right';
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        'absolute top-2 z-10 flex items-center gap-1.5',
+        side === 'left' ? 'left-4' : 'right-4'
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * How wide this file's page runs, as three small drawings of it.
+ *
+ * On the page and not in the settings dialog, because the choice is per file
+ * and the moment you want a page wider is the moment a table is cut off in
+ * front of you. In the left corner, across the page from Source, so the two
+ * switches are not read as one control. Drawings rather than words for the same reason the git layouts are
+ * drawn: a column inside a frame says "how much of the tile" faster than
+ * "Wide" does, and the three together are narrower than one label. The
+ * chosen one wears the project color, like a selected row.
+ */
+function WidthPicker({
+  value,
+  onChange,
+}: {
+  value: MarkdownWidth;
+  onChange: (next: MarkdownWidth) => void;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Page width"
+      className="flex items-center gap-0.5 rounded-md border border-border bg-button p-0.5 shadow-sm"
+    >
+      {MARKDOWN_WIDTHS.map((width) => {
+        const selected = value === width;
+
+        return (
+          <button
+            key={width}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            aria-label={MARKDOWN_WIDTH_LABELS[width]}
+            title={MARKDOWN_WIDTH_LABELS[width]}
+            onClick={() => onChange(width)}
+            className="group/width flex h-5 w-6 cursor-pointer items-center justify-center rounded transition-colors hover:bg-button-hover"
+          >
+            <span
+              aria-hidden
+              className="flex h-2.5 w-4 justify-center rounded-[2px] border border-fg-subtle/60 p-px"
+            >
+              <span
+                className={cn(
+                  'h-full rounded-[1px] transition-colors',
+                  width === 'readable' && 'w-1/3',
+                  width === 'wide' && 'w-2/3',
+                  width === 'full' && 'w-full',
+                  selected
+                    ? 'bg-project'
+                    : 'bg-fg-subtle/50 group-hover/width:bg-project/50'
+                )}
+              />
+            </span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -129,6 +219,9 @@ export default function Editor({ windowId, path, openPaths }: EditorProps) {
   } = useEditor(windowId, image ? null : path, openPaths);
   const toggleSource = useEditorStore((state) => state.toggleMarkdownSource);
   const togglePicture = useEditorStore((state) => state.toggleSvgPicture);
+  const { width, setWidth } = useMarkdownWidth(
+    isMarkdownPath(path) ? path : null
+  );
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col bg-editor">
@@ -170,12 +263,14 @@ export default function Editor({ windowId, path, openPaths }: EditorProps) {
       {svg !== null && path ? (
         <div className="relative flex min-h-0 flex-1 flex-col">
           <EditorImage key={path} path={path} svg={svg} />
-          <ViewToggle
-            onClick={() => togglePicture(windowId)}
-            title="Show the code (⌘E)"
-            icon={<Code className="size-3" />}
-            label="Code"
-          />
+          <Corner side="right">
+            <ViewToggle
+              onClick={() => togglePicture(windowId)}
+              title="Show the code (⌘E)"
+              icon={<Code className="size-3" />}
+              label="Code"
+            />
+          </Corner>
         </div>
       ) : null}
 
@@ -185,31 +280,55 @@ export default function Editor({ windowId, path, openPaths }: EditorProps) {
           (image || svg !== null) && 'hidden'
         )}
       >
-        <div ref={hostRef} className="h-full overflow-hidden select-text" />
+        {/* The page's measure is a CSS variable on the host rather than an
+            option of the view: CodeMirror's content inherits it, so a width
+            picked here is one style write and no document is reconfigured.
+            Follows the tab on screen, since the width is the file's. */}
+        <div
+          ref={hostRef}
+          className="h-full overflow-hidden select-text"
+          style={
+            {
+              '--md-page-width': MARKDOWN_PAGE_WIDTHS[width],
+            } as React.CSSProperties
+          }
+        />
 
         {/* Over the page's top margin, which is empty by design, rather than
             in a strip of its own: a strip would push the page down to say
             something `mod+e` says already. */}
         {isMarkdownPath(path) ? (
-          <ViewToggle
-            onClick={() => toggleSource(windowId)}
-            title={source ? 'Show as a page (⌘E)' : 'Show the source (⌘E)'}
-            icon={
-              source ? (
-                <BookOpen className="size-3" />
-              ) : (
-                <Code className="size-3" />
-              )
-            }
-            label={source ? 'Page' : 'Source'}
-          />
+          <>
+            {/* Only on a page: source has line numbers and no column. */}
+            {source ? null : (
+              <Corner side="left">
+                <WidthPicker value={width} onChange={setWidth} />
+              </Corner>
+            )}
+            <Corner side="right">
+              <ViewToggle
+                onClick={() => toggleSource(windowId)}
+                title={source ? 'Show as a page (⌘E)' : 'Show the source (⌘E)'}
+                icon={
+                  source ? (
+                    <BookOpen className="size-3" />
+                  ) : (
+                    <Code className="size-3" />
+                  )
+                }
+                label={source ? 'Page' : 'Source'}
+              />
+            </Corner>
+          </>
         ) : isSvgPath(path) ? (
-          <ViewToggle
-            onClick={() => togglePicture(windowId)}
-            title="Show as a picture (⌘E)"
-            icon={<Image className="size-3" />}
-            label="Picture"
-          />
+          <Corner side="right">
+            <ViewToggle
+              onClick={() => togglePicture(windowId)}
+              title="Show as a picture (⌘E)"
+              icon={<Image className="size-3" />}
+              label="Picture"
+            />
+          </Corner>
         ) : null}
       </div>
     </div>

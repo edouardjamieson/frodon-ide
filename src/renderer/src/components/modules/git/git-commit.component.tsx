@@ -1,6 +1,6 @@
 import { cn } from 'cn';
 import { LoaderCircle, Minus, Plus, Undo2 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   Checkbox,
   ResizableHandle,
@@ -38,9 +38,25 @@ export default function GitCommit() {
   const { staged, changed } = useGitChanges();
   const { stage, unstage, discard } = useGitStaging();
   const layouts = useGitLayouts();
+  // From the store rather than `useGitDiff`, which reads the patch in an
+  // effect: a second caller would read every patch twice.
+  const previewing = useGitStore((state) => state.selection !== null);
+  const select = useGitStore((state) => state.select);
+
+  // Escape closes the diff, from anywhere in the tab that is not the message:
+  // in a text field Escape means "leave the field", and a commit message
+  // being written is the last place a key should reach past its own box.
+  // Handled on the tab rather than on window, so a git window that does not
+  // have the focus never hears it.
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !previewing) return;
+    if (event.target instanceof HTMLTextAreaElement) return;
+    event.stopPropagation();
+    select(null);
+  };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col" onKeyDown={onKeyDown}>
       <ResizablePanelGroup
         key={layouts.commit}
         orientation={layouts.commit}

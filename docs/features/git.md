@@ -160,6 +160,10 @@ handler, so git's own stderr comes back as a value.
 4. The message lives in the store rather than the textarea's own state, so
    switching tabs or focusing another window does not throw away a half-written
    message.
+5. The diff's ✕, or Escape anywhere in the tab but the message box, closes
+   the patch and leaves the pane asking for a file. It stays rather than
+   folding away, because here the diff is half the view and not something
+   opened over it.
 
 ### Discarding a change
 
@@ -184,6 +188,11 @@ handler, so git's own stderr comes back as a value.
    commit moved the file, because git needs it to see the patch as a rename at
    all — and the pane says it above the diff, which keeps "No changes in this
    file" from reading as a bug on a file that was purely moved.
+4. The patch pane exists only while one of the commit's files is selected.
+   Until then, and after it is closed, the file list has the whole panel.
+5. The patch closes three ways: its ✕, a second click on the same file, or
+   Escape. Escape peels one layer at a time — the patch first, then the
+   commit — and is heard only while the focus is inside the commit panel.
 
 ### Changing which way the panes split
 

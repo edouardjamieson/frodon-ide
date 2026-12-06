@@ -1,5 +1,5 @@
 import { cn } from 'cn';
-import { LoaderCircle, RefreshCw } from 'lucide-react';
+import { LoaderCircle, RefreshCw, X } from 'lucide-react';
 import { MAX_DIFF_LINE, useGitDiff } from '~/lib/git';
 import type { GitDiff, GitDiffLine } from '@shared/git.def';
 
@@ -15,9 +15,14 @@ import type { GitDiff, GitDiffLine } from '@shared/git.def';
  * There is a refresh button because one kind of staleness is unavoidable:
  * editing a file that git already considers modified changes nothing about
  * `git status`, so no snapshot arrives and nothing here knows to re-read.
+ *
+ * And a close button, which deselects the file. Under a commit that takes the
+ * pane away and gives the file list its room back; in the commit tab the pane
+ * stays and says to pick a file, because there it is the larger half of the
+ * view rather than something opened on top of one.
  */
 export default function GitDiff() {
-  const { diff, loading, selection, reload } = useGitDiff();
+  const { diff, loading, selection, reload, close } = useGitDiff();
 
   if (!selection) {
     return (
@@ -80,6 +85,15 @@ export default function GitDiff() {
             )}
           </button>
         )}
+
+        <button
+          aria-label="Close the diff"
+          title="Close the diff (Esc)"
+          onClick={close}
+          className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-fg-muted transition-colors hover:bg-project/20 hover:text-fg"
+        >
+          <X className="size-3.5" />
+        </button>
       </div>
 
       <DiffBody diff={diff} loading={loading} />

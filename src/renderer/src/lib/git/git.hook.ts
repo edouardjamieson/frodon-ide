@@ -354,7 +354,12 @@ export const useGitDiff = () => {
     void reload();
   }, [reload, selection, volatile]);
 
-  return { diff, loading, selection, reload };
+  // Closing the preview is deselecting the file: the selection is the only
+  // thing that says a patch is on screen, so there is no separate "open"
+  // flag to fall out of step with it.
+  const close = useCallback(() => useGitStore.getState().select(null), []);
+
+  return { diff, loading, selection, reload, close };
 };
 
 /**

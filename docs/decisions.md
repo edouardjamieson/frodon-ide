@@ -18,6 +18,45 @@ their reasoning is the reasoning recorded at the time, not reconstructed.
 
 ---
 
+### ADR-0053 — The keybinding table is shared, and main catches its chords in web pages
+
+**When** 2026-12-06 · **Status** active · **Touches** keybindings, browser
+
+**What.** `DEFAULT_KEYBINDINGS`, `CommandId` and the chord matching moved from
+`renderer/src/lib/keybinding/` to `shared/keybinding.def.ts`. Main listens to
+`before-input-event` on every `<webview>` guest, swallows a key that matches
+the table, and sends the window `keybinding:command` with the command it
+names; the window runs it from `useCommands`.
+
+**Why.** A key pressed while a page has the focus is delivered to the guest
+`WebContents` alone — the embedder's document never gets a `keydown`, so the
+capture-phase registry of [ADR-0021](#adr-0021--one-capture-phase-listener-named-commands-and-a-hand-built-menu)
+cannot hear it, and every shortcut died the moment you clicked into a page.
+`before-input-event` is the only hook that sees the key first, and it is
+synchronous: whether the page gets the key has to be decided before the
+handler returns. Forwarding every key to the renderer and letting it decide
+was rejected for that reason — by the time it answered, the page would have
+had the key — and for the cost, an IPC message per keystroke typed into any
+form. Registering the chords as menu accelerators was the other way, and was
+rejected because a menu accelerator fires everywhere in the window and would
+take the keys away from the registry for the IDE's own document, which is the
+problem ADR-0021 solved by building the menu by hand.
+
+**How.** `forwardShortcuts` in `main/browser/shortcut.service.ts`, attached in
+`did-attach-webview` beside `routePopups`. `chordOfInput` reads Electron's
+`Input` the way `chordOfEvent` reads a DOM event. The renderer modules
+re-export the shared table, so nothing outside `lib/keybinding/` moved.
+
+**Cost.** The table is now in a file both bundles compile, so a binding that
+ever needs something renderer-only to decide whether it applies cannot be
+expressed there. A page loses every chord the IDE claims, including ones it
+would have used itself — a web app's own `mod+p` or `mod+s` is gone while it
+is in a tile. And a command runs on the window's `focusedId`, which a guest
+updates through its `focus` event; a chord pressed in a page that never took
+DOM focus would act on whichever tile had it before.
+
+---
+
 ### ADR-0052 — A development build keeps its own `~/.frodon-dev`
 
 **When** 2026-12-06 · **Status** active · **Touches** settings, project, boards, bookmarks, workbench, updates

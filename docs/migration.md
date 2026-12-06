@@ -355,8 +355,9 @@ merge, because the merge is shallow and a theme is three levels deep.
 
 Lives in main; the resolved config is pushed to the renderer over IPC. One
 placeholder is waiting for it: `DEFAULT_KEYBINDINGS` in
-`renderer/src/lib/keybinding/`, which is already written in the shape a config
-file would hand over. `DEFAULT_EXCLUDE` was the other, and is now the absent
+`shared/keybinding.def.ts`, which is already written in the shape a config
+file would hand over — and which main already reads, to catch chords pressed
+in a web page, so a rebinding resolved in main reaches both listeners. `DEFAULT_EXCLUDE` was the other, and is now the absent
 value of the project config's `exclude` — see ADR-0039.
 
 **Two of the four layers are already there.** The settings dialog reads and

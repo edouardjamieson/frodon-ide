@@ -183,12 +183,15 @@ deliberately.
 ### Adding a shortcut
 
 Go through `src/renderer/src/lib/keybinding/`. A chord is written once in
-`DEFAULT_KEYBINDINGS` as a string — `mod+shift+g`, the shape a config file
-will hand over — and the command it names gets a handler in `useCommands`.
+`DEFAULT_KEYBINDINGS` (`src/shared/keybinding.def.ts`, because main reads it
+too) as a string — `mod+shift+g`, the shape a config file will hand over —
+and the command it names gets a handler in `useCommands`.
 Never attach a `keydown` listener in a component: the registry listens once,
 on `window`, in the **capture** phase, because two things here swallow keys
 for a living — xterm forwarding them to a shell, and CodeMirror with a keymap
-of its own — and a global binding has to be seen before either.
+of its own — and a global binding has to be seen before either. A key
+pressed inside a web page never reaches that listener at all; main catches the
+table's chords in the guest's `before-input-event` and sends the command over.
 
 `mod` is Cmd on macOS and Ctrl elsewhere, resolved from `app:info`. That
 distinction is the one thing the TUI could never make.

@@ -704,7 +704,14 @@ arrives.
    while one of its calls runs, or "waiting for you" on an approval — and
    how long the turn has taken, so a long think does not read as a hang.
 6. While a turn runs, the send button becomes a stop button, which interrupts
-   the turn and answers every open question no.
+   the turn and answers every open question no. The transcript says
+   "Stopped", in grey: Claude ends an interrupted turn as
+   `error_during_execution`, which used to be drawn in red as though the
+   turn had failed. Only the registry saw the stop asked for, so
+   `interruptConversation` marks the conversation and `emit` turns the next
+   failed `turn-ended` into a `stopped` one — once, and not after a new
+   message has been sent, so a stop pressed after its turn ended marks
+   nothing.
 
 ### Running a command yourself
 
@@ -900,6 +907,9 @@ arrives.
 - **Every approval settles through `settle`.** A path that resolves the
   driver's promise without emitting `approval-closed` leaves a card on screen
   asking about something already decided.
+- **A stop is not an error either.** A turn the person interrupted is
+  `stopped`, said by the registry rather than by any driver, and drawn as a
+  muted notice.
 - **A deliberate close is not an error.** `pump` asks its own abort signal,
   not the thrown error — the SDK's abort error is a minified class of its own.
 - **Never bundle an agent's binary.** The SDK stays a devDependency; moving it

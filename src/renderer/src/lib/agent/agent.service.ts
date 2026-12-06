@@ -225,7 +225,11 @@ function apply(conversation: Conversation, event: AgentEvent): Conversation {
           ? conversation.entries
           : [
               ...conversation.entries,
-              notice(event.error ?? 'The turn failed.', 'danger'),
+              // A stop is something the person did, not something that went
+              // wrong, so it is said quietly, in the agent's grey.
+              event.stopped
+                ? notice('Stopped', 'muted')
+                : notice(event.error ?? 'The turn failed.', 'danger'),
             ],
       };
 

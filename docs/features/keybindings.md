@@ -75,6 +75,11 @@ than anything Chromium does by itself, and text fields stop working without
 them.
 
 **Binding any other chord the menu already owns means doing the same there.**
+`mod+r` is the second time it was done: Electron's `viewMenu` role puts Reload
+on `CommandOrControl+R`, which reloaded the whole IDE — unsaved buffers
+included — so the View menu is written out by hand without that item, and the
+chord reloads the page in the focused browser tile. Force Reload stays on
+`mod+shift+r` for the IDE itself.
 
 The New Window item is the worked example of the rule pointing the other way.
 It is in the menu — it is exactly the kind of thing a Window menu should carry
@@ -130,6 +135,7 @@ down once. See [browser.md](browser.md) and ADR-0053.
 | `mod+shift+down` | `window.splitDown` | |
 | `mod+alt+arrow` | `window.moveLeft` … `moveDown` | trades places with the neighbour that way |
 | `mod+shift+n` | `app.newWindow` | an OS window, not a tile |
+| `mod+r` | `browser.reload` | the page in the focused browser tile, focused page or not; the View menu's Reload was taken out to free it |
 
 The five sidebar chords **show** rather than toggle. `mod+b` is how the panel
 goes away, and a key with two meanings is a key you have to look at the screen

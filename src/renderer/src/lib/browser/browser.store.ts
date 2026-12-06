@@ -22,6 +22,10 @@ import type { BrowserStore, BrowserTab, BrowserTabSeed } from './browser.def';
 export const useBrowserStore = create<BrowserStore>((set, get) => ({
   tabs: {},
   restored: {},
+  pendingReload: null,
+
+  requestReload: (id) => set({ pendingReload: id }),
+  clearReload: () => set({ pendingReload: null }),
 
   openTab: (id) => {
     // Idempotent: this is called from a mount effect, and React mounts twice

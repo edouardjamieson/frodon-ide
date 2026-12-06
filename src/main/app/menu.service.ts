@@ -12,6 +12,10 @@
  * accelerator for `lib/keybinding/`, which closes a tab and only closes the
  * window when there is no tab left to close.
  *
+ * The View menu is written out for the same reason: the `viewMenu` role puts
+ * Reload on `CommandOrControl+R`, which reloaded the entire IDE on the chord
+ * the browser tile uses to reload a page.
+ *
  * Everything else is kept deliberately. Dropping the menu entirely
  * (`setApplicationMenu(null)`) would have been shorter and would also have
  * taken Cmd+Q, Cmd+C and Cmd+V with it — on macOS those are menu
@@ -38,7 +42,26 @@ export function createMenu(): void {
     // Undo, cut, copy, paste, select all. Load-bearing on macOS, where these
     // are accelerators rather than anything Chromium does by itself.
     { role: 'editMenu' },
-    { role: 'viewMenu' },
+
+    // Electron's `viewMenu` role, written out minus its first item. `reload`
+    // carries `CommandOrControl+R`, which is handled before the page sees the
+    // key, and it reloaded the whole IDE — every unsaved buffer with it — on
+    // the chord every browser uses for the page. `mod+r` belongs to the
+    // browser tile now (`DEFAULT_KEYBINDINGS`). Force Reload stays, on
+    // `mod+shift+r`, for the rare time the IDE itself wants a fresh start.
+    {
+      label: 'View',
+      submenu: [
+        { role: 'forceReload' },
+        { role: 'toggleDevTools' },
+        { type: 'separator' },
+        { role: 'resetZoom' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' },
+        { type: 'separator' },
+        { role: 'togglefullscreen' },
+      ],
+    },
 
     {
       label: 'Window',

@@ -46,6 +46,7 @@ export type CommandId =
   | 'window.moveRight'
   | 'window.moveUp'
   | 'window.moveDown'
+  | 'browser.reload'
   // `window.*` above means a tile in the workbench. This one means an OS
   // window, which is a different thing entirely and gets a prefix that says
   // so — see ADR-0032.
@@ -148,6 +149,13 @@ export const DEFAULT_KEYBINDINGS: Keybinding[] = [
   // without an accelerator on it, so that this table stays the only place a
   // chord is written down.
   { chord: 'mod+shift+n', command: 'app.newWindow' },
+  // The page in the focused browser tile, which is what the chord means in
+  // every browser. Not free by default: Electron's `viewMenu` role binds it
+  // to reloading the whole IDE window, which is why the View menu is built
+  // by hand without that item — see `main/app/menu.service.ts`. Works with
+  // the page itself focused too, because main catches table chords on their
+  // way into a guest.
+  { chord: 'mod+r', command: 'browser.reload' },
 ];
 
 /**

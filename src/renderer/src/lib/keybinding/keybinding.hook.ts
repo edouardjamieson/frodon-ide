@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useAppInfo } from '~/lib/app';
+import { useBrowserStore } from '~/lib/browser';
 import { isMarkdownPath, isSvgPath, useEditorStore } from '~/lib/editor';
 import { useFilePickerStore } from '~/lib/file-picker';
 import { useSettingsStore } from '~/lib/settings';
@@ -31,6 +32,7 @@ export function useCommands(): Record<CommandId, () => void> {
     (state) => state.toggleMarkdownSource
   );
   const toggleSvgPicture = useEditorStore((state) => state.toggleSvgPicture);
+  const requestReload = useBrowserStore((state) => state.requestReload);
   const setModule = useSidebarStore((state) => state.setModule);
   const toggleCollapsed = useSidebarStore((state) => state.toggleCollapsed);
 
@@ -109,6 +111,23 @@ export function useCommands(): Record<CommandId, () => void> {
     else if (isSvgPath(focused.activeFile)) toggleSvgPicture(focusedId);
   }, [focusedId, toggleMarkdownSource, toggleSvgPicture]);
 
+  /**
+   * Asks the page on screen in the focused browser window to reload.
+   *
+   * Parked on the browser store by tab, the way `save` parks a request for
+   * an editor: the `<webview>` is held by a ref inside the view that made it,
+   * and no store can reach it. Only for a browser window — anywhere else the
+   * chord does nothing, which beats what it did before the menu gave it up,
+   * reloading the whole IDE and every unsaved file in it.
+   */
+  const reloadPage = useCallback(() => {
+    const { windows } = useWindowStore.getState();
+    const focused = windows.find((window) => window.id === focusedId);
+    if (focused?.type === 'browser' && focused.activeTab) {
+      requestReload(focused.activeTab);
+    }
+  }, [focusedId, requestReload]);
+
   return useMemo(
     () => ({
       'file.save': save,
@@ -140,6 +159,7 @@ export function useCommands(): Record<CommandId, () => void> {
       // Main makes the window; there is nothing in a store to update, because
       // the new window is a whole second renderer with stores of its own.
       'app.newWindow': () => void window.frodon.window.open(),
+      'browser.reload': reloadPage,
     }),
     [
       save,
@@ -155,6 +175,7 @@ export function useCommands(): Record<CommandId, () => void> {
       openSettings,
       split,
       swap,
+      reloadPage,
     ]
   );
 }

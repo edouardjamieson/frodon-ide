@@ -5,7 +5,8 @@
  * to exist, and whether it is a folder is asked of the disk rather than taken
  * from the renderer. An image is checked against the formats and the size an
  * agent accepts, so a bad paste fails here, quietly, rather than failing the
- * agent's whole turn with an API error.
+ * agent's whole turn with an API error. A text is held to the length the
+ * composer allows.
  */
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -13,6 +14,7 @@ import {
   AGENT_ATTACHMENT_LIMIT,
   AGENT_IMAGE_LIMIT,
   AGENT_IMAGE_TYPES,
+  AGENT_TEXT_LIMIT,
   type AgentAttachment,
   type AgentImageType,
 } from '@shared/agent.def';
@@ -34,6 +36,7 @@ export async function cleanAttachments(
       const attachment = item as Partial<Record<string, unknown>>;
       if (attachment?.kind === 'path') return cleanPath(attachment.path, root);
       if (attachment?.kind === 'image') return cleanImage(attachment);
+      if (attachment?.kind === 'text') return cleanText(attachment);
       return null;
     })
   );
@@ -78,5 +81,18 @@ function cleanImage(
     mediaType,
     data,
     name: typeof name === 'string' ? name.slice(0, 200) : 'image',
+  };
+}
+
+function cleanText(
+  attachment: Partial<Record<string, unknown>>
+): AgentAttachment | null {
+  const { text, name } = attachment;
+  if (typeof text !== 'string' || !text.trim()) return null;
+  if (text.length > AGENT_TEXT_LIMIT) return null;
+  return {
+    kind: 'text',
+    text,
+    name: typeof name === 'string' ? name.slice(0, 200) : 'Pasted text',
   };
 }

@@ -39,4 +39,5 @@ export const COMMAND_LABELS: Record<CommandId, string> = {
   'window.moveUp': 'Move the window up',
   'window.moveDown': 'Move the window down',
   'app.newWindow': 'New window',
+  'browser.reload': 'Reload the page',
 };

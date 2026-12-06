@@ -243,6 +243,16 @@ export function useWebview({ tabId, onFocus }: UseWebviewOptions) {
   );
 
   const reload = useCallback(() => viewRef.current?.reload(), []);
+
+  // `mod+r`, addressed to this tab. A boolean selector, so the other tabs —
+  // every one of them mounted — re-render for nothing when it is not theirs.
+  const reloadAsked = useBrowserStore((state) => state.pendingReload === tabId);
+  const clearReload = useBrowserStore((state) => state.clearReload);
+  useEffect(() => {
+    if (!reloadAsked) return;
+    clearReload();
+    viewRef.current?.reload();
+  }, [reloadAsked, clearReload]);
   const stop = useCallback(() => viewRef.current?.stop(), []);
   const back = useCallback(() => viewRef.current?.goBack(), []);
   const forward = useCallback(() => viewRef.current?.goForward(), []);

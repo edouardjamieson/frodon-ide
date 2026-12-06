@@ -153,6 +153,20 @@ export interface BrowserStore {
    * `set` calls would be five renders of the same tab.
    */
   report: (id: string, patch: BrowserReport) => void;
+
+  /**
+   * The tab that has been asked to reload, or null.
+   *
+   * Parked here and consumed by the view holding that tab's `<webview>`, the
+   * way `pendingSave` is for an editor: `mod+r` names a tab, and only the
+   * view that created the element holds a reference to it. A tab id rather
+   * than a window id, because every tab in a browser window stays mounted
+   * and the request has to wake exactly one of them.
+   */
+  pendingReload: string | null;
+  requestReload: (id: string) => void;
+  /** Dropped by the view that has taken the request. */
+  clearReload: () => void;
 }
 
 /**

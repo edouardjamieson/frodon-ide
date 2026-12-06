@@ -206,7 +206,10 @@ dropped at attach is a tab whose guest failed to load.
    cursor already in the address bar.
 3. Typing in the address bar: anything that parses as an allowed URL is
    navigated to; anything else becomes a search.
-4. Back, forward, reload, and the guest's own title in the tab.
+4. Back, forward, reload, and the guest's own title in the tab. `mod+r`
+   reloads the page in the focused tile, whether the focus is on the page or
+   on the toolbar — the chord is parked on the store by tab id
+   (`pendingReload`) and taken by the view holding that tab's `<webview>`.
 
 ### Previewing a layout
 
